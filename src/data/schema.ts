@@ -58,3 +58,9 @@ ALTER TABLE debts ADD COLUMN schedule_mode TEXT NOT NULL DEFAULT 'standard' CHEC
 UPDATE debts SET schedule_mode='legacy' WHERE frequency='unknown';
 PRAGMA user_version=5;
 `;
+
+// Bounded payment history reads, ordered by date and stable ID.
+export const migration6 = `
+CREATE INDEX IF NOT EXISTS payment_history_page ON payments(debt_id,paid_on DESC,id DESC);
+PRAGMA user_version=6;
+`;

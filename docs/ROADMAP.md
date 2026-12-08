@@ -22,6 +22,8 @@
 - [x] Existing notebook debt entry with original dates
 - [x] FIFO payment allocation preview and calendar progressive display
 - [x] Due-now route summaries with distinct customer counts and drill-down
+- [x] SQL dashboard totals and indexed keyset-paginated debt payment history
+- [ ] Replace full snapshot for list/report reads and benchmark on Android
 - [ ] Performance and accessibility review on Android
 
 ## Phase 3 — beta

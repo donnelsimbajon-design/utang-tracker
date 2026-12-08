@@ -1,0 +1,7 @@
+# Phase 9: read models and collection workflow
+
+SQLite calculates dashboard totals, valid receipts for today, due debt count and unique customers due. For a FIFO schedule, due now = max(0, scheduled installments through today minus valid regular receipts). Down payments are excluded from the regular-receipt deduction because the installment schedule is already net of down payment. Corrections are excluded through the active_payments view. Schema v6 adds an index for per-debt receipt history ordered by paid_on DESC, id DESC. The history screen fetches 25 rows plus one lookahead and uses the last row as cursor. Same-day transactions have deterministic order. UI shows a direct Due now shortcut and counts for filtered collections.
+
+Limitations: the existing snapshot still loads all ledger records for statements, exports, calendar and other screens; this is not full database pagination or a proven speedup. The detail history query is bounded, but global reads remain. Next refactor: independent dashboard/list/detail/report queries, cancellable or generation-guarded refresh, and benchmark against a representative synthetic ledger on a lower-end Android device. No real customer data in CI.
+
+Tests verify SQL totals with corrected payments, date boundary and same-day history cursor. Native-device QA still required: long histories, rapid taps, screen readers, enlarged text, loading/retry and background transitions.

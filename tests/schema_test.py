@@ -10,6 +10,7 @@ class SchemaTest(unittest.TestCase):
         self.db.executescript(migration)
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[5])
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[7])
+        self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[9])
         self.db.execute("INSERT INTO customers(id,name,contact,created_at) VALUES(1,'Sample','', '2026-12-08')")
         self.db.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','Example',100000,'2026-12-08')")
     def pay(self, amount, kind='regular'):
@@ -26,7 +27,7 @@ class SchemaTest(unittest.TestCase):
         self.pay(20000,'down')
         with self.assertRaises(sqlite3.IntegrityError): self.pay(20000,'down')
     def test_schema_version(self):
-        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],5)
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],6)
     def test_reversal_preserves_history_and_reopens_balance(self):
         self.pay(20000,'down'); self.pay(80000)
         self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(2,'Wrong entry','2026-12-09','2026-12-09')")
@@ -58,6 +59,18 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT collection_group FROM customers').fetchone()[0],'')
         self.db.execute("UPDATE customers SET collection_group='Purok 1',name='Updated' WHERE id=1")
         self.assertEqual(self.db.execute('SELECT customer_name,balance FROM debt_balances').fetchone(),('Updated',80000))
+    def test_overview_and_history_cursor(self):
+        sql=(pathlib.Path(__file__).parent.parent/'src/data/queries.ts').read_text().split('`')
+        self.db.executemany("INSERT INTO installments(debt_id,due_date,amount) VALUES(1,?,?)",[('2026-12-08',40000),('2026-12-15',40000)])
+        self.pay(20000,'down')
+        self.pay(10000)
+        self.pay(5000)
+        self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(3,'Wrong','2026-12-09','2026-12-09')")
+        self.assertEqual(self.db.execute(sql[1],('2026-12-08','2026-12-08')).fetchone(),(70000,30000,1,1,30000))
+        self.assertEqual(self.db.execute(sql[1],('2026-12-15','2026-12-15')).fetchone(),(70000,70000,1,1,0))
+        rows=self.db.execute(sql[3],(1,None,None,None,0,2)).fetchall()
+        self.assertEqual([row[0] for row in rows],[3,2])
+        self.assertEqual([row[0] for row in self.db.execute(sql[3],(1,'2026-12-08','2026-12-08','2026-12-08',2,2)).fetchall()],[1])
     def tearDown(self): self.db.close()
 
 if __name__=='__main__': unittest.main(verbosity=2)
