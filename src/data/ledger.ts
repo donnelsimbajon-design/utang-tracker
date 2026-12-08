@@ -1,12 +1,12 @@
 import * as SQLite from 'expo-sqlite';
 import {allocate, assertMoney, itemTotal, schedule, today, validDate, type Frequency, type Item} from '../domain/ledger';
-import {schema} from './schema';
+import {schema,migration3} from './schema';
 export type Customer = {id:number;name:string;contact:string};
 export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash'|'item';description:string;total:number;created_on:string;frequency:Frequency|'unknown';paid:number;regular_paid:number;balance:number};
-export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string};
+export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
 type Due = {debt_id:number;due_date:string;amount:number};
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
-function db(){ return opening ??= (async()=>{ const d=await SQLite.openDatabaseAsync('utang.db'); await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version'); if ((version?.user_version??0)>2) throw new Error('Database belongs to a newer app version.'); if (!version?.user_version) await d.withTransactionAsync(async()=>{await d.execAsync(schema);}); else if(version.user_version===1) await d.withTransactionAsync(async()=>{await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");}); return d; })().catch(e=>{opening=undefined;throw e;}); }
+function db(){ return opening ??= (async()=>{ const d=await SQLite.openDatabaseAsync('utang.db'); await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version'); if ((version?.user_version??0)>3) throw new Error('Database belongs to a newer app version.'); const v=version?.user_version??0; if(v<3) await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");await d.execAsync(migration3);}); return d; })().catch(e=>{opening=undefined;throw e;}); }
 // All access to the shared connection is serialized, including reads.
 let tail:Promise<unknown>=Promise.resolve();
 function serial<T>(work:(d:SQLite.SQLiteDatabase)=>Promise<T>):Promise<T>{const next=tail.then(async()=>work(await db()));tail=next.catch(()=>undefined);return next;}
@@ -31,10 +31,19 @@ export const recordPayment=(id:number,amount:number,date:string,note:string)=>se
     await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',note.trim(),new Date().toISOString());
   });
 });
+export const reversePayment=(paymentId:number,reason:string)=>serial(async d=>{
+ const clean=reason.trim();if(!clean||clean.length>500)throw new Error('Enter a correction reason (1–500 characters).');
+ await d.withTransactionAsync(async()=>{
+   const p=await d.getFirstAsync<{kind:string;paid_on:string}>('SELECT kind,paid_on FROM active_payments WHERE id=?',paymentId);
+   if(!p||p.kind!=='regular')throw new Error('This payment cannot be corrected or is already reversed.');
+   const date=today();if(date<p.paid_on)throw new Error('Check the device date before correcting this payment.');
+   await d.runAsync('INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(?,?,?,?)',paymentId,clean,date,new Date().toISOString());
+ });
+});
 export const snapshot=()=>serial(async d=>{
   const customers=await d.getAllAsync<Customer>('SELECT * FROM customers ORDER BY name,id');
   const debts=await d.getAllAsync<Debt>('SELECT * FROM debt_balances ORDER BY id DESC');
-  const payments=await d.getAllAsync<Payment>('SELECT * FROM payments ORDER BY paid_on DESC,id DESC');
+  const payments=await d.getAllAsync<Payment>('SELECT p.*, r.reversed_on, r.reason AS reversal_reason FROM payments p LEFT JOIN payment_reversals r ON r.payment_id=p.id ORDER BY p.paid_on DESC,p.id DESC');
   const dues=await d.getAllAsync<Due>('SELECT debt_id,due_date,amount FROM installments ORDER BY due_date,id');
   const items=await d.getAllAsync<{debt_id:number;name:string;quantity:number;unit_price:number}>('SELECT debt_id,name,quantity,unit_price FROM debt_items ORDER BY id');
   const todayDate=today();

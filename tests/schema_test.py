@@ -6,6 +6,8 @@ class SchemaTest(unittest.TestCase):
         self.db.execute('PRAGMA foreign_keys=ON')
         schema = (pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[1]
         self.db.executescript(schema)
+        migration = (pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[3]
+        self.db.executescript(migration)
         self.db.execute("INSERT INTO customers VALUES(1,'Sample','', '2026-12-08')")
         self.db.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','Example',100000,'2026-12-08')")
     def pay(self, amount, kind='regular'):
@@ -22,7 +24,33 @@ class SchemaTest(unittest.TestCase):
         self.pay(20000,'down')
         with self.assertRaises(sqlite3.IntegrityError): self.pay(20000,'down')
     def test_schema_version(self):
-        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],2)
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],3)
+    def test_reversal_preserves_history_and_reopens_balance(self):
+        self.pay(20000,'down'); self.pay(80000)
+        self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(2,'Wrong entry','2026-12-09','2026-12-09')")
+        self.assertEqual(self.db.execute('SELECT paid,regular_paid,balance FROM debt_balances').fetchone(),(20000,0,80000))
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM payments').fetchone()[0],2)
+        self.pay(80000)
+        self.assertEqual(self.db.execute('SELECT balance FROM debt_balances').fetchone()[0],0)
+        with self.assertRaises(sqlite3.IntegrityError): self.pay(1)
+        with self.assertRaises(sqlite3.IntegrityError): self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(2,'Again','2026-12-09','2026-12-09')")
+    def test_no_down_reversal_or_history_mutation(self):
+        self.pay(20000,'down')
+        with self.assertRaises(sqlite3.IntegrityError): self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(1,'Wrong','2026-12-09','2026-12-09')")
+        with self.assertRaises(sqlite3.IntegrityError): self.db.execute('UPDATE payments SET amount=1')
+        with self.assertRaises(sqlite3.IntegrityError): self.db.execute('DELETE FROM payments')
+    def test_v2_existing_data_migration(self):
+        old=sqlite3.connect(':memory:')
+        try:
+            old.execute('PRAGMA foreign_keys=ON')
+            scripts=(pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')
+            old.executescript(scripts[1])
+            old.execute("INSERT INTO customers VALUES(1,'Sample','','2026-12-08')")
+            old.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','Example',100000,'2026-12-08')")
+            old.execute("INSERT INTO payments(debt_id,amount,paid_on,kind,created_at) VALUES(1,50000,'2026-12-08','regular','2026-12-08')")
+            old.executescript(scripts[3])
+            self.assertEqual(old.execute('SELECT balance FROM debt_balances').fetchone()[0],50000)
+        finally: old.close()
     def tearDown(self): self.db.close()
 
 if __name__=='__main__': unittest.main(verbosity=2)

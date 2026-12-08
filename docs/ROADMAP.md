@@ -4,17 +4,21 @@
 - [x] Product concept and architecture
 - [x] Mobile design skill
 - [x] TypeScript ledger and SQLite schema
-- [ ] Native screens and Android validation
-- [ ] Confirm dependency compatibility, commit lockfile and run CI
+- [x] Native screen source
+- [ ] Android device validation
+- [x] Initial CI passed
+- [ ] Commit lockfile and run Expo Doctor
 
 ## Phase 2 — reliability
 - [ ] Encrypted backup and restore, including recovery drills
-- [ ] Payment reversal with audit history
+- [x] Regular-payment reversal with immutable audit history
+- [ ] Correction device QA and down-payment correction workflow
 - [ ] App lock and privacy controls
 - [ ] Performance and accessibility review
 
 ## Phase 3 — beta
-- [ ] Weekly and monthly reports and CSV export
+- [x] Daily, weekly and monthly receipt summaries
+- [ ] CSV export
 - [ ] Usability testing with fictional records
 - [ ] Android internal APK build, release checks
 - [ ] iOS testing if needed

@@ -13,3 +13,33 @@ SELECT CASE WHEN NEW.amount > (SELECT total FROM debts WHERE id=NEW.debt_id) - C
 END;
 CREATE VIEW IF NOT EXISTS debt_balances AS SELECT d.*, c.name AS customer_name, COALESCE(p.paid,0) AS paid, COALESCE(p.regular_paid,0) AS regular_paid, d.total-COALESCE(p.paid,0) AS balance FROM debts d JOIN customers c ON c.id=d.customer_id LEFT JOIN (SELECT debt_id,SUM(amount) AS paid,SUM(CASE WHEN kind='regular' THEN amount ELSE 0 END) AS regular_paid FROM payments GROUP BY debt_id) p ON p.debt_id=d.id;
 PRAGMA user_version=2;`;
+
+// Apply after schema v2, including on a fresh database. Historical payments are immutable.
+export const migration3 = `
+CREATE TABLE payment_reversals(
+ id INTEGER PRIMARY KEY,
+ payment_id INTEGER NOT NULL UNIQUE REFERENCES payments(id),
+ reason TEXT NOT NULL CHECK(length(trim(reason))>0),
+ reversed_on TEXT NOT NULL,
+ created_at TEXT NOT NULL
+);
+CREATE TRIGGER regular_only_reversal BEFORE INSERT ON payment_reversals BEGIN
+ SELECT CASE WHEN COALESCE((SELECT kind FROM payments WHERE id=NEW.payment_id),'') <> 'regular'
+ THEN RAISE(ABORT,'Only regular payments can be corrected') END;
+ SELECT CASE WHEN NEW.reversed_on < (SELECT paid_on FROM payments WHERE id=NEW.payment_id)
+ THEN RAISE(ABORT,'Correction date precedes payment') END;
+END;
+CREATE TRIGGER immutable_payments_update BEFORE UPDATE ON payments BEGIN SELECT RAISE(ABORT,'Payment history is immutable'); END;
+CREATE TRIGGER immutable_payments_delete BEFORE DELETE ON payments BEGIN SELECT RAISE(ABORT,'Payment history is immutable'); END;
+CREATE TRIGGER immutable_reversal_update BEFORE UPDATE ON payment_reversals BEGIN SELECT RAISE(ABORT,'Correction history is immutable'); END;
+CREATE TRIGGER immutable_reversal_delete BEFORE DELETE ON payment_reversals BEGIN SELECT RAISE(ABORT,'Correction history is immutable'); END;
+CREATE VIEW active_payments AS SELECT p.* FROM payments p WHERE NOT EXISTS(SELECT 1 FROM payment_reversals r WHERE r.payment_id=p.id);
+DROP TRIGGER no_overpay;
+CREATE TRIGGER no_overpay BEFORE INSERT ON payments BEGIN
+ SELECT CASE WHEN NEW.amount > (SELECT total FROM debts WHERE id=NEW.debt_id) - COALESCE((SELECT SUM(amount) FROM active_payments WHERE debt_id=NEW.debt_id),0) THEN RAISE(ABORT,'Payment exceeds balance') END;
+END;
+DROP VIEW debt_balances;
+CREATE VIEW debt_balances AS SELECT d.*,c.name AS customer_name,COALESCE(p.paid,0) AS paid,COALESCE(p.regular_paid,0) AS regular_paid,d.total-COALESCE(p.paid,0) AS balance FROM debts d JOIN customers c ON c.id=d.customer_id LEFT JOIN (SELECT debt_id,SUM(amount) AS paid,SUM(CASE WHEN kind='regular' THEN amount ELSE 0 END) AS regular_paid FROM active_payments GROUP BY debt_id) p ON p.debt_id=d.id;
+CREATE INDEX IF NOT EXISTS payment_date ON payments(paid_on);
+PRAGMA user_version=3;
+`;
