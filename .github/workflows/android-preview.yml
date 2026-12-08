@@ -1,4 +1,4 @@
-name: Android QA preview (branded)
+name: Android QA preview (reminders)
 on:
   workflow_dispatch:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 concurrency:
   group: android-qa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-24.04
