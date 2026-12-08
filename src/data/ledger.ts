@@ -1,16 +1,18 @@
 import * as SQLite from 'expo-sqlite';
 import {allocate, assertMoney, itemTotal, schedule, today, validDate, type Frequency, type Item} from '../domain/ledger';
-import {schema,migration3} from './schema';
-export type Customer = {id:number;name:string;contact:string};
+import {schema,migration3,migration4} from './schema';
+export type Customer = {id:number;name:string;contact:string;collection_group:string};
 export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash'|'item';description:string;total:number;created_on:string;frequency:Frequency|'unknown';paid:number;regular_paid:number;balance:number};
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
 type Due = {debt_id:number;due_date:string;amount:number};
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
-function db(){ return opening ??= (async()=>{ const d=await SQLite.openDatabaseAsync('utang.db'); await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version'); if ((version?.user_version??0)>3) throw new Error('Database belongs to a newer app version.'); const v=version?.user_version??0; if(v<3) await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");await d.execAsync(migration3);}); return d; })().catch(e=>{opening=undefined;throw e;}); }
+function db(){ return opening ??= (async()=>{ const d=await SQLite.openDatabaseAsync('utang.db'); await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version'); if ((version?.user_version??0)>4) throw new Error('Database belongs to a newer app version.'); const v=version?.user_version??0; if(v<4) await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);await d.execAsync(migration4);}); return d; })().catch(e=>{opening=undefined;throw e;}); }
 // All access to the shared connection is serialized, including reads.
 let tail:Promise<unknown>=Promise.resolve();
 function serial<T>(work:(d:SQLite.SQLiteDatabase)=>Promise<T>):Promise<T>{const next=tail.then(async()=>work(await db()));tail=next.catch(()=>undefined);return next;}
-export const addCustomer=(name:string,contact:string)=>serial(async d=>{if(!name.trim())throw new Error('Customer name is required.'); await d.runAsync('INSERT INTO customers(name,contact,created_at) VALUES(?,?,?)',name.trim(),contact.trim(),new Date().toISOString());});
+function customerFields(name:string,contact:string,group:string){const n=name.trim(),c=contact.trim(),g=group.trim().replace(/\s+/g,' ');if(!n||n.length>120||c.length>120||g.length>80)throw new Error('Enter a customer name (up to 120 characters) and a group (up to 80).');return [n,c,g] as const;}
+export const addCustomer=(name:string,contact:string,group='')=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);await d.runAsync('INSERT INTO customers(name,contact,collection_group,created_at) VALUES(?,?,?,?)',n,c,g,new Date().toISOString());});
+export const updateCustomer=(id:number,name:string,contact:string,group:string)=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);const result=await d.runAsync('UPDATE customers SET name=?,contact=?,collection_group=? WHERE id=?',n,c,g,id);if(result.changes!==1)throw new Error('Customer not found.');});
 export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency};
 export const addDebt=(v:NewDebt)=>serial(async d=>{
   const total=v.kind==='cash'?v.cash:itemTotal(v.items); const date=today(); if(v.first<date)throw new Error('First due date cannot be before today.');

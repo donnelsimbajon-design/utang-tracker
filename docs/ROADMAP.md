@@ -14,7 +14,9 @@
 - [x] Regular-payment reversal with immutable audit history
 - [ ] Correction device QA and down-payment correction workflow
 - [ ] App lock and privacy controls
-- [ ] Performance and accessibility review
+- [x] Barangay / collection group filtering and customer editing in source
+- [x] Synthetic high-volume grouping test added
+- [ ] Performance and accessibility review on Android
 
 ## Phase 3 — beta
 - [x] Daily, weekly and monthly receipt summaries

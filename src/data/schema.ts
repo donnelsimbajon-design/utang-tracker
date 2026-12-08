@@ -43,3 +43,11 @@ CREATE VIEW debt_balances AS SELECT d.*,c.name AS customer_name,COALESCE(p.paid,
 CREATE INDEX IF NOT EXISTS payment_date ON payments(paid_on);
 PRAGMA user_version=3;
 `;
+
+
+// Collection routes are optional free-text labels; migration preserves every prior row.
+export const migration4 = `
+ALTER TABLE customers ADD COLUMN collection_group TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS customer_group_name ON customers(collection_group COLLATE NOCASE,name COLLATE NOCASE,id);
+PRAGMA user_version=4;
+`;
