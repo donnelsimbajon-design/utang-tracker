@@ -22,7 +22,9 @@
     "expo-document-picker": "~55.0.17",
     "@noble/hashes": "1.8.0",
     "expo-local-authentication": "~55.0.18",
-    "expo-secure-store": "~55.0.18"
+    "expo-secure-store": "~55.0.18",
+    "react-native-svg": "15.15.3",
+    "expo-splash-screen": "~55.0.25"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",

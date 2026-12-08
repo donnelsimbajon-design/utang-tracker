@@ -36,6 +36,8 @@
 - [x] Android preview APK build profile
 - [x] GitHub standalone QA APK workflow (isolated test package)
 - [x] Initial Phase 4 QA APK built successfully
+- [x] Phase 7 QA APK built successfully
+- [x] Phase 10 branding, launcher icon, splash configuration and compact navigation/card UI source
 - [ ] Install and verify latest QA APK on device
 - [ ] iOS testing if needed
 

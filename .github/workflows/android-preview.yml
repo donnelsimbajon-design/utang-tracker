@@ -1,4 +1,4 @@
-name: Android QA preview (standalone)
+name: Android QA preview (branded)
 on:
   workflow_dispatch:
   push:

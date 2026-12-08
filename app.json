@@ -7,7 +7,11 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.donnelsimbajon.utangtracker",
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand-mark.png",
+        "backgroundColor": "#12664E"
+      }
     },
     "ios": {
       "bundleIdentifier": "com.donnelsimbajon.utangtracker",
@@ -26,7 +30,16 @@
         {
           "configureAndroidBackup": false
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand-mark.png",
+          "imageWidth": 240,
+          "backgroundColor": "#12664E"
+        }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

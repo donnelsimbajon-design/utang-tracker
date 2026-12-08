@@ -43,3 +43,5 @@ Custom installment plans accept independent dates and amounts, with an exact bal
 Optional device-authentication app lock is implemented in source. It is not database encryption. Backup logical payload v2 preserves custom schedules; use this or a newer version to restore, and keep old backups.
 
 Existing notebook records can be entered with their original utang dates and previous hulog dates. Payment entry previews current FIFO allocations and resulting balances.
+
+Phase 10 adds the ledger/checkmark brand, native icon and splash configuration, compact customer cards and a reorganized Home and Tools interface. Native visual QA is pending.
