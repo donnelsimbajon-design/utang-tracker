@@ -31,3 +31,6 @@ References:
 - https://docs.expo.dev/versions/v55.0.0/sdk/sharing/
 - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - https://docs.expo.dev/build-reference/apk/
+
+## GitHub QA APK workflow
+A GitHub Actions workflow builds a standalone, debug-key-signed QA release artifact using Expo prebuild and Gradle. It uses an isolated .qa application ID so test installations do not replace a future production installation. This is not a production release, signing identity is not guaranteed stable across runners, and it must only contain fictional data. It runs on workflow creation/update and is manually runnable afterward. Download the APK artifact only once the run has succeeded; verify the published checksum and test installation. Do not publish QA artifacts to Play Store.

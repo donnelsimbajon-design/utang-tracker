@@ -17,6 +17,7 @@
 - [ ] App lock and privacy controls
 - [x] Barangay / collection group filtering and customer editing in source
 - [x] Synthetic high-volume grouping test added
+- [x] Due-now route summaries with distinct customer counts and drill-down
 - [ ] Performance and accessibility review on Android
 
 ## Phase 3 — beta
@@ -24,6 +25,7 @@
 - [ ] CSV export
 - [ ] Usability testing with fictional records
 - [x] Android preview APK build profile
+- [x] GitHub standalone QA APK workflow (isolated test package)
 - [ ] Build, install and verify APK
 - [ ] iOS testing if needed
 
