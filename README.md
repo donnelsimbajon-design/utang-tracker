@@ -1,0 +1,33 @@
+# Utang Tracker
+
+Android-first, offline digital collection ledger for cash and item-based utang. No payment processing, bank integrations, accounts, or cloud services.
+
+## Local development
+
+Requires Node.js 22.13+ and npm. Install compatible dependencies, then start Expo:
+
+```sh
+npm install
+npx expo install --fix
+npx expo-doctor
+npm run typecheck
+npm test
+npm start
+```
+
+Use an Android emulator or an SDK 55-compatible Expo Go/development build. For a native Android development build, install Android Studio and run `npx expo run:android`. Confirm native dependencies with Expo Doctor. An APK is not included.
+
+## Initial MVP scope
+
+- Customers with optional contact info; multiple debts per customer
+- Cash and multiple-item utang; optional down payment
+- Daily, weekly, biweekly, monthly and one-time schedules
+- FIFO allocation, partial and advance payments, overdue balances, history
+- Local SQLite persistence, atomic debt/payment writes, overpayment protection
+- Dashboard, searchable customer/debt records and collection filters
+
+## Before production use
+
+Backup/restore, app lock, database encryption, payment reversal, reports/export and device-level QA are pending. Do not store real customer records until backup, recovery, privacy and on-device validation are complete. Android system backup is disabled. This is a development project, not a verified release.
+
+Never commit database files or customer data to this public repository. Generate and commit a package-lock.json after Expo dependency checks.
