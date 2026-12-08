@@ -10,7 +10,8 @@
 - [ ] Commit lockfile and run Expo Doctor
 
 ## Phase 2 — reliability
-- [ ] Encrypted backup and restore, including recovery drills
+- [x] Encrypted logical backup and empty-ledger restore source
+- [ ] Native encryption/recovery drills and device performance validation
 - [x] Regular-payment reversal with immutable audit history
 - [ ] Correction device QA and down-payment correction workflow
 - [ ] App lock and privacy controls
@@ -22,7 +23,8 @@
 - [x] Daily, weekly and monthly receipt summaries
 - [ ] CSV export
 - [ ] Usability testing with fictional records
-- [ ] Android internal APK build, release checks
+- [x] Android preview APK build profile
+- [ ] Build, install and verify APK
 - [ ] iOS testing if needed
 
 No real customer records until privacy and recovery gates are met.

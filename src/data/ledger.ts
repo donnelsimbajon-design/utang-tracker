@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import {allocate, assertMoney, itemTotal, schedule, today, validDate, type Frequency, type Item} from '../domain/ledger';
 import {schema,migration3,migration4} from './schema';
+import {backupTables,tableNames,validateBackup,type Backup,type Row,type Table} from '../domain/backup';
 export type Customer = {id:number;name:string;contact:string;collection_group:string};
 export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash'|'item';description:string;total:number;created_on:string;frequency:Frequency|'unknown';paid:number;regular_paid:number;balance:number};
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
@@ -54,3 +55,27 @@ export const snapshot=()=>serial(async d=>{
   return {customers,debts,payments,collections,items};
 });
 export type Snapshot=Awaited<ReturnType<typeof snapshot>>;
+
+// Export logical rows, not a live WAL-mode database file. All access is serialized.
+export const exportLedger=()=>serial(async d=>{
+ const tables={} as Backup['tables'];
+ await d.withTransactionAsync(async()=>{for(const t of tableNames)tables[t]=await d.getAllAsync<Row>('SELECT '+backupTables[t].join(',')+' FROM '+t+' ORDER BY id');});
+ return validateBackup({format:'utang-ledger',version:1,tables});
+});
+export const restoreLedger=(input:unknown)=>serial(async d=>{
+ const backup=validateBackup(input);
+ await d.withTransactionAsync(async()=>{
+  for(const t of tableNames){const result=await d.getFirstAsync<{n:number}>('SELECT COUNT(*) AS n FROM '+t);if(result?.n!==0)throw new Error('Restore is only allowed in an empty ledger. Existing records were not changed.');}
+  const insert=async(t:Table,row:Row)=>{
+   const cols=backupTables[t];const values=cols.map(c=>{const v=row[c];if(v===undefined)throw new Error('Missing backup field.');return v;});
+   await d.runAsync('INSERT INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')',...values);
+  };
+  for(const t of ['customers','debts','debt_items','installments'] as const)for(const row of backup.tables[t])await insert(t,row);
+  // Replay already-corrected receipts with their reversals adjacent, so the
+  // overpayment trigger sees the valid running balance. Preserve IDs/dates.
+  const reversed=new Map(backup.tables.payment_reversals.map(row=>[row.payment_id,row]));
+  for(const row of backup.tables.payments){await insert('payments',row);const reversal=reversed.get(row.id);if(reversal)await insert('payment_reversals',reversal);}
+  const problems=await d.getAllAsync('PRAGMA foreign_key_check');if(problems.length)throw new Error('Backup has invalid references.');
+  const integrity=await d.getFirstAsync<{quick_check:string}>('PRAGMA quick_check');if(integrity?.quick_check!=='ok')throw new Error('Database integrity check failed.');
+ });
+});

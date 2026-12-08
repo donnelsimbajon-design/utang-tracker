@@ -1,0 +1,67 @@
+import {assertMoney,validDate} from './ledger';
+
+// The table and column names are constants, never taken from imported data.
+export const backupTables={
+ customers:['id','name','contact','created_at','collection_group'],
+ debts:['id','customer_id','kind','description','total','created_on','frequency'],
+ debt_items:['id','debt_id','name','quantity','unit_price'],
+ installments:['id','debt_id','due_date','amount'],
+ payments:['id','debt_id','amount','paid_on','kind','note','created_at'],
+ payment_reversals:['id','payment_id','reason','reversed_on','created_at']
+} as const;
+export type Table=keyof typeof backupTables;
+export type Row=Record<string,string|number>;
+export type Backup={format:'utang-ledger',version:1,tables:Record<Table,Row[]>};
+export const tableNames=Object.keys(backupTables) as Table[];
+export const MAX_BACKUP_BYTES=64*1024*1024;
+const numberFields=new Set(['id','customer_id','debt_id','payment_id','quantity','unit_price','total','amount']);
+const moneyFields=new Set(['unit_price','total','amount']);
+const dateFields=new Set(['created_on','paid_on','due_date','reversed_on']);
+const fail=():never=>{throw new Error('Backup is invalid or contains inconsistent ledger records.');};
+const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=='object'||Array.isArray(v))return fail();return v as Record<string,unknown>;};
+const n=(r:Row,k:string)=>Number(r[k]);
+const str=(r:Row,k:string)=>String(r[k]);
+export function validateBackup(input:unknown):Backup{
+ const root=obj(input);if(root.format!=='utang-ledger'||root.version!==1)throw new Error('Unsupported backup format.');
+ const source=obj(root.tables);const tables={} as Record<Table,Row[]>;
+ let count=0;
+ for(const t of tableNames){
+  const entries=source[t];if(!Array.isArray(entries))return fail();count+=entries.length;if(count>250000)return fail();
+  const ids=new Set<number>();
+  tables[t]=entries.map(raw=>{
+   const r=obj(raw);const row:Row={};
+   for(const k of backupTables[t]){
+    const v=r[k];if(numberFields.has(k)){
+     if(typeof v!=='number'||!Number.isSafeInteger(v)||v<=0)return fail();
+     if(moneyFields.has(k))assertMoney(v);
+     row[k]=v;
+    }else{
+     if(typeof v!=='string'||v.length>10000)return fail();
+     if(dateFields.has(k))validDate(v);
+     if(k==='created_at'&&!Number.isFinite(Date.parse(v)))return fail();
+     row[k]=v;
+    }
+   }
+   const id=n(row,'id');if(ids.has(id))return fail();ids.add(id);return row;
+  }).sort((a,b)=>n(a,'id')-n(b,'id'));
+ }
+ const customers=new Set(tables.customers.map(r=>n(r,'id')));
+ for(const c of tables.customers)if(!str(c,'name').trim())return fail();
+ const debts=new Map(tables.debts.map(r=>[n(r,'id'),r]));
+ const payments=new Map(tables.payments.map(r=>[n(r,'id'),r]));
+ const reversals=new Set<number>();
+ const sum=(map:Map<number,number>,id:number,amount:number)=>{const next=(map.get(id)??0)+amount;assertMoney(next);map.set(id,next);};
+ const itemSums=new Map<number,number>(),scheduled=new Map<number,number>(),down=new Map<number,number>(),paid=new Map<number,number>();
+ const dates=new Set<string>();
+ for(const r of tables.debts){
+  if(!customers.has(n(r,'customer_id'))||!['cash','item'].includes(str(r,'kind'))||!['daily','weekly','biweekly','every15days','kinsenas','monthly','once','unknown'].includes(str(r,'frequency')))return fail();
+ }
+ for(const r of tables.debt_items){const id=n(r,'debt_id');if(str(debts.get(id)??{},'kind')!=='item'||!str(r,'name').trim())return fail();sum(itemSums,id,n(r,'quantity')*n(r,'unit_price'));}
+ for(const r of tables.installments){const id=n(r,'debt_id'),debt=debts.get(id),key=id+':'+str(r,'due_date');if(!debt||dates.has(key)||str(r,'due_date')<str(debt,'created_on'))return fail();dates.add(key);sum(scheduled,id,n(r,'amount'));}
+ for(const r of tables.payment_reversals){const id=n(r,'payment_id'),p=payments.get(id);if(!p||str(p,'kind')!=='regular'||reversals.has(id)||!str(r,'reason').trim()||str(r,'reversed_on')<str(p,'paid_on'))return fail();reversals.add(id);}
+ for(const r of tables.payments){const id=n(r,'debt_id'),debt=debts.get(id),kind=str(r,'kind');if(!debt||!['down','regular'].includes(kind)||str(r,'paid_on')<str(debt,'created_on'))return fail();if(kind==='down'){if(down.has(id))return fail();down.set(id,n(r,'amount'));}
+  if(!reversals.has(n(r,'id')))sum(paid,id,n(r,'amount'));
+ }
+ for(const [id,r] of debts){const total=n(r,'total');if((str(r,'kind')==='item'&&(itemSums.get(id)??0)!==total)||(scheduled.get(id)??0)+(down.get(id)??0)!==total||(paid.get(id)??0)>total)return fail();}
+ return {format:'utang-ledger',version:1,tables};
+}

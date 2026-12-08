@@ -28,6 +28,8 @@ Use an Android emulator or an SDK 55-compatible Expo Go/development build. For a
 
 ## Before production use
 
-Regular-payment correction and receipt summaries are implemented in source. Backup/restore, app lock, database encryption, down-payment correction, CSV export and device-level QA are pending. Do not store real customer records until backup, recovery, privacy and on-device validation are complete. Android system backup is disabled. This is a development project, not a verified release.
+Regular-payment correction and receipt summaries are implemented in source. Backup/restore device verification, app lock, database encryption, down-payment correction, CSV export and device-level QA are pending. Do not store real customer records until backup, recovery, privacy and on-device validation are complete. Android system backup is disabled. This is a development project, not a verified release.
 
 Never commit database files or customer data to this public repository. Generate and commit a package-lock.json after Expo dependency checks.
+
+See [backup and Android release gates](docs/BACKUP_AND_RELEASE.md). Portable encrypted backup and empty-ledger restore source are beta; do not store real customer data until native recovery is verified.
