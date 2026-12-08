@@ -51,3 +51,10 @@ ALTER TABLE customers ADD COLUMN collection_group TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS customer_group_name ON customers(collection_group COLLATE NOCASE,name COLLATE NOCASE,id);
 PRAGMA user_version=4;
 `;
+
+// Keep the old frequency constraint intact; custom schedules store the explicit plan.
+export const migration5 = `
+ALTER TABLE debts ADD COLUMN schedule_mode TEXT NOT NULL DEFAULT 'standard' CHECK(schedule_mode IN ('standard','custom','legacy'));
+UPDATE debts SET schedule_mode='legacy' WHERE frequency='unknown';
+PRAGMA user_version=5;
+`;

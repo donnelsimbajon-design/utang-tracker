@@ -9,6 +9,7 @@ class SchemaTest(unittest.TestCase):
         migration = (pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[3]
         self.db.executescript(migration)
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[5])
+        self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[7])
         self.db.execute("INSERT INTO customers(id,name,contact,created_at) VALUES(1,'Sample','', '2026-12-08')")
         self.db.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','Example',100000,'2026-12-08')")
     def pay(self, amount, kind='regular'):
@@ -25,7 +26,7 @@ class SchemaTest(unittest.TestCase):
         self.pay(20000,'down')
         with self.assertRaises(sqlite3.IntegrityError): self.pay(20000,'down')
     def test_schema_version(self):
-        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],4)
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],5)
     def test_reversal_preserves_history_and_reopens_balance(self):
         self.pay(20000,'down'); self.pay(80000)
         self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(2,'Wrong entry','2026-12-09','2026-12-09')")

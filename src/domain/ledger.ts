@@ -1,4 +1,4 @@
-export type Frequency = 'daily' | 'weekly' | 'biweekly' | 'every15days' | 'kinsenas' | 'monthly' | 'once';
+export type Frequency = 'daily' | 'weekly' | 'biweekly' | 'every15days' | 'kinsenas' | 'monthly' | 'once' | 'custom';
 export type Installment = { dueDate: string; amount: number };
 export type Item = { name: string; quantity: number; price: number };
 export const MAX_MONEY = 100_000_000_00;
@@ -25,6 +25,7 @@ export function today(): string {
 export function dueAt(first: string, f: Frequency, index: number): string {
   const d = validDate(first);
   if (!Number.isInteger(index) || index < 0) throw new Error('Invalid installment index.');
+  if (f === 'custom') throw new Error('Custom schedules require explicit dates.');
   if (f === 'kinsenas') {
     const last=new Date(d); last.setUTCMonth(last.getUTCMonth()+1,0);
     if(d.getUTCDate()!==15 && d.getUTCDate()!==last.getUTCDate()) throw new Error('Kinsenas starts on the 15th or last day of a month.');
@@ -47,6 +48,7 @@ export function itemTotal(items: Item[]) {
 }
 export function schedule(total: number, down: number, installment: number, first: string, f: Frequency): Installment[] {
   [total,down,installment].forEach(assertMoney); validDate(first);
+  if(f==='custom')throw new Error('Use explicit custom installments.');
   if (!total || down>total) throw new Error('Total must be positive; down payment cannot exceed total.');
   let remaining=total-down; if (!remaining) return [];
   if (f==='once') return [{dueDate:first,amount:remaining}];
@@ -62,4 +64,17 @@ export function allocate(plan: Installment[], paid: number, asOf: string) {
   return plan.map(r=>{ const applied=Math.min(rest,r.amount); rest-=applied; const balance=r.amount-applied;
     return {...r,applied,balance,status:balance===0?'Paid':r.dueDate<asOf?'Overdue':applied>0?'Partial':r.dueDate===asOf?'Due today':'Upcoming'};
   });
+}
+
+export function customSchedule(total:number,down:number,rows:Installment[],createdOn:string):Installment[]{
+ assertMoney(total);assertMoney(down);validDate(createdOn);
+ if(!total||down>total||rows.length>520)throw new Error('Invalid total, down payment or number of installments.');
+ const remaining=total-down;
+ if(remaining===0){if(rows.length)throw new Error('A fully paid debt has no installments.');return [];}
+ if(!rows.length)throw new Error('Add at least one custom installment.');
+ const plan=rows.map(row=>{validDate(row.dueDate);assertMoney(row.amount);if(row.amount===0||row.dueDate<createdOn)throw new Error('Use positive amounts and dates on or after today.');return {...row};}).sort((x,y)=>x.dueDate.localeCompare(y.dueDate));
+ let sum=0;const seen=new Set<string>();
+ for(const row of plan){if(seen.has(row.dueDate))throw new Error('Use only one installment per date.');seen.add(row.dueDate);sum+=row.amount;assertMoney(sum);}
+ if(sum!==remaining)throw new Error('Custom installments must total exactly '+peso(remaining)+'.');
+ return plan;
 }

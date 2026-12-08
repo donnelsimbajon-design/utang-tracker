@@ -3,7 +3,7 @@ import {assertMoney,validDate} from './ledger';
 // The table and column names are constants, never taken from imported data.
 export const backupTables={
  customers:['id','name','contact','created_at','collection_group'],
- debts:['id','customer_id','kind','description','total','created_on','frequency'],
+ debts:['id','customer_id','kind','description','total','created_on','frequency','schedule_mode'],
  debt_items:['id','debt_id','name','quantity','unit_price'],
  installments:['id','debt_id','due_date','amount'],
  payments:['id','debt_id','amount','paid_on','kind','note','created_at'],
@@ -31,7 +31,7 @@ export function validateBackup(input:unknown):Backup{
   tables[t]=entries.map(raw=>{
    const r=obj(raw);const row:Row={};
    for(const k of backupTables[t]){
-    const v=r[k];if(numberFields.has(k)){
+    const v=k==='schedule_mode'&&r[k]===undefined?(r.frequency==='unknown'?'legacy':'standard'):r[k];if(numberFields.has(k)){
      if(typeof v!=='number'||!Number.isSafeInteger(v)||v<=0)return fail();
      if(moneyFields.has(k))assertMoney(v);
      row[k]=v;
@@ -54,6 +54,7 @@ export function validateBackup(input:unknown):Backup{
  const itemSums=new Map<number,number>(),scheduled=new Map<number,number>(),down=new Map<number,number>(),paid=new Map<number,number>();
  const dates=new Set<string>();
  for(const r of tables.debts){
+  if(!['standard','custom','legacy'].includes(str(r,'schedule_mode'))||(str(r,'schedule_mode')==='custom'&&str(r,'frequency')!=='once')||(str(r,'schedule_mode')==='legacy'&&!['once','unknown'].includes(str(r,'frequency')))||(str(r,'frequency')==='unknown'&&str(r,'schedule_mode')!=='legacy'))return fail();
   if(!customers.has(n(r,'customer_id'))||!['cash','item'].includes(str(r,'kind'))||!['daily','weekly','biweekly','every15days','kinsenas','monthly','once','unknown'].includes(str(r,'frequency')))return fail();
  }
  for(const r of tables.debt_items){const id=n(r,'debt_id');if(str(debts.get(id)??{},'kind')!=='item'||!str(r,'name').trim())return fail();sum(itemSums,id,n(r,'quantity')*n(r,'unit_price'));}

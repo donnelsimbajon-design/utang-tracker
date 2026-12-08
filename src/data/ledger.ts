@@ -1,25 +1,25 @@
 import * as SQLite from 'expo-sqlite';
-import {allocate, assertMoney, itemTotal, schedule, today, validDate, type Frequency, type Item} from '../domain/ledger';
-import {schema,migration3,migration4} from './schema';
+import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, type Frequency, type Item, type Installment} from '../domain/ledger';
+import {schema,migration3,migration4,migration5} from './schema';
 import {backupTables,tableNames,validateBackup,type Backup,type Row,type Table} from '../domain/backup';
 export type Customer = {id:number;name:string;contact:string;collection_group:string};
 export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash'|'item';description:string;total:number;created_on:string;frequency:Frequency|'unknown';paid:number;regular_paid:number;balance:number};
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
 type Due = {debt_id:number;due_date:string;amount:number};
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
-function db(){ return opening ??= (async()=>{ const d=await SQLite.openDatabaseAsync('utang.db'); await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version'); if ((version?.user_version??0)>4) throw new Error('Database belongs to a newer app version.'); const v=version?.user_version??0; if(v<4) await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);await d.execAsync(migration4);}); return d; })().catch(e=>{opening=undefined;throw e;}); }
+function db(){ return opening ??= (async()=>{ const d=await SQLite.openDatabaseAsync('utang.db'); await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version'); if ((version?.user_version??0)>5) throw new Error('Database belongs to a newer app version.'); const v=version?.user_version??0; if(v<5) await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);await d.execAsync(migration5);}); return d; })().catch(e=>{opening=undefined;throw e;}); }
 // All access to the shared connection is serialized, including reads.
 let tail:Promise<unknown>=Promise.resolve();
 function serial<T>(work:(d:SQLite.SQLiteDatabase)=>Promise<T>):Promise<T>{const next=tail.then(async()=>work(await db()));tail=next.catch(()=>undefined);return next;}
 function customerFields(name:string,contact:string,group:string){const n=name.trim(),c=contact.trim(),g=group.trim().replace(/\s+/g,' ');if(!n||n.length>120||c.length>120||g.length>80)throw new Error('Enter a customer name (up to 120 characters) and a group (up to 80).');return [n,c,g] as const;}
 export const addCustomer=(name:string,contact:string,group='')=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);await d.runAsync('INSERT INTO customers(name,contact,collection_group,created_at) VALUES(?,?,?,?)',n,c,g,new Date().toISOString());});
 export const updateCustomer=(id:number,name:string,contact:string,group:string)=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);const result=await d.runAsync('UPDATE customers SET name=?,contact=?,collection_group=? WHERE id=?',n,c,g,id);if(result.changes!==1)throw new Error('Customer not found.');});
-export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency};
+export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency;custom?:Installment[]};
 export const addDebt=(v:NewDebt)=>serial(async d=>{
-  const total=v.kind==='cash'?v.cash:itemTotal(v.items); const date=today(); if(v.first<date)throw new Error('First due date cannot be before today.');
-  const plan=schedule(total,v.down,v.installment,v.first,v.frequency);
+  const total=v.kind==='cash'?v.cash:itemTotal(v.items); const date=today(); if(v.frequency!=='custom'&&v.first<date)throw new Error('First due date cannot be before today.');
+  const plan=v.frequency==='custom'?customSchedule(total,v.down,v.custom??[],date):schedule(total,v.down,v.installment,v.first,v.frequency);
   await d.withTransactionAsync(async()=>{
-    const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency) VALUES(?,?,?,?,?,?)',v.customerId,v.kind,v.description.trim()|| (v.kind==='cash'?'Cash utang':v.items.map(i=>i.name).join(', ')),total,date,v.frequency);
+    const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency,schedule_mode) VALUES(?,?,?,?,?,?,?)',v.customerId,v.kind,v.description.trim()|| (v.kind==='cash'?'Cash utang':v.items.map(i=>i.name).join(', ')),total,date,v.frequency==='custom'?'once':v.frequency,v.frequency==='custom'?'custom':'standard');
     const id=r.lastInsertRowId;
     if(v.kind==='item')for(const i of v.items)await d.runAsync('INSERT INTO debt_items(debt_id,name,quantity,unit_price) VALUES(?,?,?,?)',id,i.name.trim(),i.quantity,i.price);
     for(const i of plan)await d.runAsync('INSERT INTO installments(debt_id,due_date,amount) VALUES(?,?,?)',id,i.dueDate,i.amount);
@@ -47,7 +47,8 @@ export const reversePayment=(paymentId:number,reason:string)=>serial(async d=>{
 });
 export const snapshot=()=>serial(async d=>{
   const customers=await d.getAllAsync<Customer>('SELECT * FROM customers ORDER BY name,id');
-  const debts=await d.getAllAsync<Debt>('SELECT * FROM debt_balances ORDER BY id DESC');
+  const stored=await d.getAllAsync<Debt&{schedule_mode:string}>('SELECT * FROM debt_balances ORDER BY id DESC');
+  const debts:Debt[]=stored.map(x=>({...x,frequency:x.schedule_mode==='custom'?'custom':x.schedule_mode==='legacy'?'unknown':x.frequency}));
   const payments=await d.getAllAsync<Payment>('SELECT p.*, r.reversed_on, r.reason AS reversal_reason FROM payments p LEFT JOIN payment_reversals r ON r.payment_id=p.id ORDER BY p.paid_on DESC,p.id DESC');
   const dues=await d.getAllAsync<Due>('SELECT debt_id,due_date,amount FROM installments ORDER BY due_date,id');
   const items=await d.getAllAsync<{debt_id:number;name:string;quantity:number;unit_price:number}>('SELECT debt_id,name,quantity,unit_price FROM debt_items ORDER BY id');
@@ -72,7 +73,7 @@ export const restoreLedger=(input:unknown)=>serial(async d=>{
    const cols=backupTables[t];const values=cols.map(c=>{const v=row[c];if(v===undefined)throw new Error('Missing backup field.');return v;});
    await d.runAsync('INSERT INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')',...values);
   };
-  for(const t of ['customers','debts','debt_items','installments'] as const)for(const row of backup.tables[t])await insert(t,row);
+  for(const t of ['customers','debts','debt_items','installments'] as const)for(const row of backup.tables[t])await insert(t,t==='debts'&&row.frequency==='unknown'?{...row,frequency:'once',schedule_mode:'legacy'}:row);
   // Replay already-corrected receipts with their reversals adjacent, so the
   // overpayment trigger sees the valid running balance. Preserve IDs/dates.
   const reversed=new Map(backup.tables.payment_reversals.map(row=>[row.payment_id,row]));
