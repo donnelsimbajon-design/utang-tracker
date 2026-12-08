@@ -22,6 +22,8 @@
 
 ## Phase 3 — beta
 - [x] Daily, weekly and monthly receipt summaries
+- [x] 7/30-day collection calendar with separate arrears
+- [x] Digital payment acknowledgments and share action
 - [ ] CSV export
 - [ ] Usability testing with fictional records
 - [x] Android preview APK build profile

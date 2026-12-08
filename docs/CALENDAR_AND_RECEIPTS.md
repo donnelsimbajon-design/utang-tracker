@@ -1,0 +1,7 @@
+# Collection calendar and digital resibo
+
+The calendar displays the remaining amount of each scheduled installment for the next 7 or 30 calendar days, including today. Arrears are shown separately to avoid counting overdue amounts twice. Fully paid installments and advances applied to future dues are excluded automatically. The amount is an outstanding schedule projection, not a prediction of cash received. Select a date to see up to 30 debts, then open the ledger; full collections remain available in the Collections tab.
+
+A payment acknowledgment is offered after a successful regular payment and from valid payment history (including down payments). It includes the local payment reference, date, customer name, debt description, amount received, and **current** balance with its date. It excludes private contact information and internal notes. Reversed payments cannot generate new acknowledgments; previously shared copies cannot be recalled. The reference is unique within this ledger, not globally. Sharing uses the native share sheet and never sends messages automatically. These are not official tax receipts, invoices, or proof of a transfer.
+
+Native-device checks: small-screen date grid, large text and screen reader, long names, calendar rollover, sharing to a chosen recipient, correction then receipt availability, interrupted payment save. CI covers deterministic calendar and receipt logic, not native sharing. Current calendar loads the existing snapshot; large-scale database pagination remains pending.

@@ -28,11 +28,13 @@ export const addDebt=(v:NewDebt)=>serial(async d=>{
 });
 export const recordPayment=(id:number,amount:number,date:string,note:string)=>serial(async d=>{
   assertMoney(amount);validDate(date);if(!amount||date>today())throw new Error('Enter a positive payment and a date no later than today.');
+  let paymentId=0;
   await d.withTransactionAsync(async()=>{
     const debt=await d.getFirstAsync<Debt>('SELECT * FROM debt_balances WHERE id=?',id);
     if(!debt||amount>debt.balance||date<debt.created_on)throw new Error('Invalid payment date or amount exceeds remaining balance.');
-    await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',note.trim(),new Date().toISOString());
+    const result=await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',note.trim(),new Date().toISOString());paymentId=result.lastInsertRowId;
   });
+  return paymentId;
 });
 export const reversePayment=(paymentId:number,reason:string)=>serial(async d=>{
  const clean=reason.trim();if(!clean||clean.length>500)throw new Error('Enter a correction reason (1–500 characters).');
