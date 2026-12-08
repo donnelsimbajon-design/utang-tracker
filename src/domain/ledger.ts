@@ -1,4 +1,4 @@
-export type Frequency = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'once';
+export type Frequency = 'daily' | 'weekly' | 'biweekly' | 'every15days' | 'kinsenas' | 'monthly' | 'once';
 export type Installment = { dueDate: string; amount: number };
 export type Item = { name: string; quantity: number; price: number };
 export const MAX_MONEY = 100_000_000_00;
@@ -25,10 +25,16 @@ export function today(): string {
 export function dueAt(first: string, f: Frequency, index: number): string {
   const d = validDate(first);
   if (!Number.isInteger(index) || index < 0) throw new Error('Invalid installment index.');
-  if (f === 'monthly') {
+  if (f === 'kinsenas') {
+    const last=new Date(d); last.setUTCMonth(last.getUTCMonth()+1,0);
+    if(d.getUTCDate()!==15 && d.getUTCDate()!==last.getUTCDate()) throw new Error('Kinsenas starts on the 15th or last day of a month.');
+    const slot=(d.getUTCDate()===15?0:1)+index;
+    d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+Math.floor(slot/2));
+    if(slot%2===0)d.setUTCDate(15);else d.setUTCMonth(d.getUTCMonth()+1,0);
+  } else if (f === 'monthly') {
     const day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+index);
     const last=new Date(d); last.setUTCMonth(last.getUTCMonth()+1,0); d.setUTCDate(Math.min(day,last.getUTCDate()));
-  } else if (f !== 'once') { d.setUTCDate(d.getUTCDate()+index*({daily:1,weekly:7,biweekly:14}[f])); }
+  } else if (f !== 'once') { d.setUTCDate(d.getUTCDate()+index*({daily:1,weekly:7,biweekly:14,every15days:15}[f])); }
   const result=d.toISOString().slice(0,10); validDate(result); return result;
 }
 export function itemTotal(items: Item[]) {
