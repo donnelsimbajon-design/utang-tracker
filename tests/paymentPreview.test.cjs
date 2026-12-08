@@ -1,0 +1,4 @@
+const test=require('node:test');const assert=require('node:assert/strict');const {previewPayment}=require('../.test-build/paymentPreview.js');
+const rows=[{dueDate:'2026-12-15',balance:50000},{dueDate:'2026-12-01',balance:20000},{dueDate:'2026-12-08',balance:50000}];
+test('partial payment clears oldest arrears first',()=>{assert.deepEqual(previewPayment(rows,30000,'2026-12-09'),{allocations:[{dueDate:'2026-12-01',applied:20000,balanceAfter:0},{dueDate:'2026-12-08',applied:10000,balanceAfter:40000}],dueApplied:30000,advanceApplied:0,balanceAfter:90000,dueAfter:40000});});
+test('advance payment covers future installment only after arrears',()=>{const p=previewPayment(rows,80000,'2026-12-09');assert.equal(p.dueApplied,70000);assert.equal(p.advanceApplied,10000);assert.equal(p.balanceAfter,40000);assert.equal(p.dueAfter,0);assert.throws(()=>previewPayment(rows,120001,'2026-12-09'));assert.throws(()=>previewPayment(rows,0,'2026-12-09'));});

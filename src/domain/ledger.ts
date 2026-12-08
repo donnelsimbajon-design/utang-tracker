@@ -78,3 +78,5 @@ export function customSchedule(total:number,down:number,rows:Installment[],creat
  if(sum!==remaining)throw new Error('Custom installments must total exactly '+peso(remaining)+'.');
  return plan;
 }
+
+export function validateOrigination(createdOn:string,asOf:string){validDate(createdOn);validDate(asOf);if(createdOn>asOf)throw new Error('Utang date cannot be in the future.');return createdOn;}

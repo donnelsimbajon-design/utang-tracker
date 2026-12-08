@@ -19,6 +19,8 @@
 - [x] Barangay / collection group filtering and customer editing in source
 - [x] Synthetic high-volume grouping test added
 - [x] Custom dates and amounts for new debts (schema v5)
+- [x] Existing notebook debt entry with original dates
+- [x] FIFO payment allocation preview and calendar progressive display
 - [x] Due-now route summaries with distinct customer counts and drill-down
 - [ ] Performance and accessibility review on Android
 
@@ -31,7 +33,8 @@
 - [ ] Usability testing with fictional records
 - [x] Android preview APK build profile
 - [x] GitHub standalone QA APK workflow (isolated test package)
-- [ ] Build, install and verify APK
+- [x] Initial Phase 4 QA APK built successfully
+- [ ] Install and verify latest QA APK on device
 - [ ] iOS testing if needed
 
 No real customer records until privacy and recovery gates are met.

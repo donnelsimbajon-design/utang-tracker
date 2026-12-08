@@ -1,5 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, type Frequency, type Item, type Installment} from '../domain/ledger';
+import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, validateOrigination, type Frequency, type Item, type Installment} from '../domain/ledger';
 import {schema,migration3,migration4,migration5} from './schema';
 import {backupTables,tableNames,validateBackup,type Backup,type Row,type Table} from '../domain/backup';
 export type Customer = {id:number;name:string;contact:string;collection_group:string};
@@ -14,9 +14,9 @@ function serial<T>(work:(d:SQLite.SQLiteDatabase)=>Promise<T>):Promise<T>{const 
 function customerFields(name:string,contact:string,group:string){const n=name.trim(),c=contact.trim(),g=group.trim().replace(/\s+/g,' ');if(!n||n.length>120||c.length>120||g.length>80)throw new Error('Enter a customer name (up to 120 characters) and a group (up to 80).');return [n,c,g] as const;}
 export const addCustomer=(name:string,contact:string,group='')=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);await d.runAsync('INSERT INTO customers(name,contact,collection_group,created_at) VALUES(?,?,?,?)',n,c,g,new Date().toISOString());});
 export const updateCustomer=(id:number,name:string,contact:string,group:string)=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);const result=await d.runAsync('UPDATE customers SET name=?,contact=?,collection_group=? WHERE id=?',n,c,g,id);if(result.changes!==1)throw new Error('Customer not found.');});
-export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency;custom?:Installment[]};
+export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency;custom?:Installment[];createdOn?:string};
 export const addDebt=(v:NewDebt)=>serial(async d=>{
-  const total=v.kind==='cash'?v.cash:itemTotal(v.items); const date=today(); if(v.frequency!=='custom'&&v.first<date)throw new Error('First due date cannot be before today.');
+  const total=v.kind==='cash'?v.cash:itemTotal(v.items); const date=validateOrigination(v.createdOn??today(),today()); if(v.frequency!=='custom'&&v.first<date)throw new Error('First due date cannot be before the utang date.');
   const plan=v.frequency==='custom'?customSchedule(total,v.down,v.custom??[],date):schedule(total,v.down,v.installment,v.first,v.frequency);
   await d.withTransactionAsync(async()=>{
     const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency,schedule_mode) VALUES(?,?,?,?,?,?,?)',v.customerId,v.kind,v.description.trim()|| (v.kind==='cash'?'Cash utang':v.items.map(i=>i.name).join(', ')),total,date,v.frequency==='custom'?'once':v.frequency,v.frequency==='custom'?'custom':'standard');

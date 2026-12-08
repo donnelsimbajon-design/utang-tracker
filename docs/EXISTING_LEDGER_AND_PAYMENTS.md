@@ -1,0 +1,7 @@
+# Existing notebook ledger and payment preview
+
+To migrate existing customer records manually, enter the original utang date, original principal or item total, initial down payment, and agreed due dates. Record prior regular hulog individually with their actual dates (between origination and today). Do not record prior payments as a down payment unless they actually were the initial down payment. Unpaid installments from earlier dates are overdue. This is manual historical entry, not bulk import or balance-only import; no false payments are fabricated. Down payment is recorded on origination date by design.
+
+Payment preview allocates a proposed new receipt against the current unpaid schedule, oldest first. It shows amount allocated to due-now installments (including arrears), advance allocation to future installments, post-payment due and remaining balances. Date validation occurs before confirmation and again in the write transaction. The preview is current, not an historical balance as of a backdated receipt. Correction history is retained. Calendar date results can progressively display all debts instead of truncating at 30.
+
+Native QA: backdated creation and prior receipts, incorrect dates, same-name customer selection, partial/advance/full payments, exact preview vs persisted balance, app lock during sharing and saving. No production data until recovery, encryption and device validation gates pass.
