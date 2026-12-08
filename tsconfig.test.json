@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"CommonJS","strict":true,"noUncheckedIndexedAccess":true,"outDir":".test-build","rootDir":"src/domain","skipLibCheck":true,"types":[]},"include":["src/domain/**/*.ts"]}

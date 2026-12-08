@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+.test-build/
+dist/
+android/
+ios/
+*.db
+*.db-wal
+*.db-shm
+.env*
+*.jks
+*.keystore

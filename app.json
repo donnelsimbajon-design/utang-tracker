@@ -1,0 +1,1 @@
+{"expo":{"name":"Utang Tracker","slug":"utang-tracker","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"light","android":{"package":"com.donnelsimbajon.utangtracker","allowBackup":false},"ios":{"bundleIdentifier":"com.donnelsimbajon.utangtracker","supportsTablet":true},"plugins":["expo-sqlite"]}}

@@ -1,0 +1,59 @@
+export type Frequency = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'once';
+export type Installment = { dueDate: string; amount: number };
+export type Item = { name: string; quantity: number; price: number };
+export const MAX_MONEY = 100_000_000_00;
+export function money(value: string): number {
+  const s = value.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new Error('Enter a valid peso amount (up to 2 decimals).');
+  const [whole, fraction = ''] = s.split('.');
+  const n = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  assertMoney(n); return n;
+}
+export function assertMoney(n: number) {
+  if (!Number.isSafeInteger(n) || n < 0 || n > MAX_MONEY) throw new Error('Amount is outside the supported range.');
+}
+export function peso(n: number) { return new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP'}).format(n/100); }
+export function validDate(s: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error('Use YYYY-MM-DD for dates.');
+  const d = new Date(s+'T00:00:00Z');
+  if (!Number.isFinite(+d) || d.toISOString().slice(0,10) !== s || s < '1900-01-01' || s > '9999-12-31') throw new Error('Invalid date.');
+  return d;
+}
+export function today(): string {
+  const d = new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+export function dueAt(first: string, f: Frequency, index: number): string {
+  const d = validDate(first);
+  if (!Number.isInteger(index) || index < 0) throw new Error('Invalid installment index.');
+  if (f === 'monthly') {
+    const day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+index);
+    const last=new Date(d); last.setUTCMonth(last.getUTCMonth()+1,0); d.setUTCDate(Math.min(day,last.getUTCDate()));
+  } else if (f !== 'once') { d.setUTCDate(d.getUTCDate()+index*({daily:1,weekly:7,biweekly:14}[f])); }
+  const result=d.toISOString().slice(0,10); validDate(result); return result;
+}
+export function itemTotal(items: Item[]) {
+  if (!items.length) throw new Error('Add at least one item.');
+  let total=0;
+  for (const item of items) {
+    if (!item.name.trim() || !Number.isSafeInteger(item.quantity) || item.quantity<1 || item.price<=0) throw new Error('Invalid item name, quantity or price.');
+    assertMoney(item.price); total+=item.quantity*item.price; assertMoney(total);
+  } return total;
+}
+export function schedule(total: number, down: number, installment: number, first: string, f: Frequency): Installment[] {
+  [total,down,installment].forEach(assertMoney); validDate(first);
+  if (!total || down>total) throw new Error('Total must be positive; down payment cannot exceed total.');
+  let remaining=total-down; if (!remaining) return [];
+  if (f==='once') return [{dueDate:first,amount:remaining}];
+  if (!installment || Math.ceil(remaining/installment)>520) throw new Error('Enter a payment amount that creates 1–520 installments.');
+  const result: Installment[]=[];
+  while (remaining>0) { const amount=Math.min(remaining,installment); result.push({dueDate:dueAt(first,f,result.length),amount}); remaining-=amount; }
+  return result;
+}
+export function allocate(plan: Installment[], paid: number, asOf: string) {
+  assertMoney(paid); validDate(asOf);
+  const total=plan.reduce((s,r)=>s+r.amount,0); if (paid>total) throw new Error('Payment exceeds scheduled amount.');
+  let rest=paid;
+  return plan.map(r=>{ const applied=Math.min(rest,r.amount); rest-=applied; const balance=r.amount-applied;
+    return {...r,applied,balance,status:balance===0?'Paid':r.dueDate<asOf?'Overdue':applied>0?'Partial':r.dueDate===asOf?'Due today':'Upcoming'};
+  });
+}
