@@ -11,7 +11,7 @@ export const backupTables={
 } as const;
 export type Table=keyof typeof backupTables;
 export type Row=Record<string,string|number>;
-export type Backup={format:'utang-ledger',version:1,tables:Record<Table,Row[]>};
+export type Backup={format:'utang-ledger',version:2,tables:Record<Table,Row[]>};
 export const tableNames=Object.keys(backupTables) as Table[];
 export const MAX_BACKUP_BYTES=64*1024*1024;
 const numberFields=new Set(['id','customer_id','debt_id','payment_id','quantity','unit_price','total','amount']);
@@ -22,7 +22,7 @@ const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=='object'||Array
 const n=(r:Row,k:string)=>Number(r[k]);
 const str=(r:Row,k:string)=>String(r[k]);
 export function validateBackup(input:unknown):Backup{
- const root=obj(input);if(root.format!=='utang-ledger'||root.version!==1)throw new Error('Unsupported backup format.');
+ const root=obj(input);if(root.format!=='utang-ledger'||(root.version!==1&&root.version!==2))throw new Error('Unsupported backup format.');
  const source=obj(root.tables);const tables={} as Record<Table,Row[]>;
  let count=0;
  for(const t of tableNames){
@@ -31,7 +31,7 @@ export function validateBackup(input:unknown):Backup{
   tables[t]=entries.map(raw=>{
    const r=obj(raw);const row:Row={};
    for(const k of backupTables[t]){
-    const v=k==='schedule_mode'&&r[k]===undefined?(r.frequency==='unknown'?'legacy':'standard'):r[k];if(numberFields.has(k)){
+    const v=k==='schedule_mode'&&root.version===1&&r[k]===undefined?(r.frequency==='unknown'?'legacy':'standard'):r[k];if(numberFields.has(k)){
      if(typeof v!=='number'||!Number.isSafeInteger(v)||v<=0)return fail();
      if(moneyFields.has(k))assertMoney(v);
      row[k]=v;
@@ -64,5 +64,5 @@ export function validateBackup(input:unknown):Backup{
   if(!reversals.has(n(r,'id')))sum(paid,id,n(r,'amount'));
  }
  for(const [id,r] of debts){const total=n(r,'total');if((str(r,'kind')==='item'&&(itemSums.get(id)??0)!==total)||(scheduled.get(id)??0)+(down.get(id)??0)!==total||(paid.get(id)??0)>total)return fail();}
- return {format:'utang-ledger',version:1,tables};
+ return {format:'utang-ledger',version:2,tables};
 }

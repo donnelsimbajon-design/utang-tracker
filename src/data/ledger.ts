@@ -63,7 +63,7 @@ export type Snapshot=Awaited<ReturnType<typeof snapshot>>;
 export const exportLedger=()=>serial(async d=>{
  const tables={} as Backup['tables'];
  await d.withTransactionAsync(async()=>{for(const t of tableNames)tables[t]=await d.getAllAsync<Row>('SELECT '+backupTables[t].join(',')+' FROM '+t+' ORDER BY id');});
- return validateBackup({format:'utang-ledger',version:1,tables});
+ return validateBackup({format:'utang-ledger',version:2,tables});
 });
 export const restoreLedger=(input:unknown)=>serial(async d=>{
  const backup=validateBackup(input);

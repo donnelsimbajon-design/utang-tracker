@@ -39,3 +39,5 @@ Collection planning: 7/30-day calendar and shareable payment acknowledgments are
 Business reporting: customer statements and Excel-compatible CSV collection export are implemented in source. CSV is plaintext; share with trusted recipients only. See docs/REPORTING_AND_PRIVACY.md.
 
 Custom installment plans accept independent dates and amounts, with an exact balance check. Existing agreements are not rescheduled by this feature.
+
+Optional device-authentication app lock is implemented in source. It is not database encryption. Backup logical payload v2 preserves custom schedules; use this or a newer version to restore, and keep old backups.

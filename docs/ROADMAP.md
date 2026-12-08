@@ -14,7 +14,8 @@
 - [ ] Native encryption/recovery drills and device performance validation
 - [x] Regular-payment reversal with immutable audit history
 - [ ] Correction device QA and down-payment correction workflow
-- [ ] App lock and privacy controls
+- [x] Optional device-authentication app lock source
+- [ ] Native authentication, lifecycle and privacy testing
 - [x] Barangay / collection group filtering and customer editing in source
 - [x] Synthetic high-volume grouping test added
 - [x] Custom dates and amounts for new debts (schema v5)
