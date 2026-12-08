@@ -38,6 +38,8 @@
 - [x] Initial Phase 4 QA APK built successfully
 - [x] Phase 7 QA APK built successfully
 - [x] Phase 10 branding, launcher icon, splash configuration and compact navigation/card UI source
+- [x] Opt-in local due-customer reminders (rolling 30-day schedule, optional names)
+- [ ] Verify notification delivery and cancellation on Android
 - [ ] Install and verify latest QA APK on device
 - [ ] iOS testing if needed
 

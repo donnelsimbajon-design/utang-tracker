@@ -38,6 +38,13 @@
           "imageWidth": 240,
           "backgroundColor": "#12664E"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#12664E",
+          "defaultChannel": "collection-reminders-v1"
+        }
       ]
     ],
     "icon": "./assets/icon.png"

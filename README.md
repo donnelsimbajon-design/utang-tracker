@@ -45,3 +45,5 @@ Optional device-authentication app lock is implemented in source. It is not data
 Existing notebook records can be entered with their original utang dates and previous hulog dates. Payment entry previews current FIFO allocations and resulting balances.
 
 Phase 10 adds the ledger/checkmark brand, native icon and splash configuration, compact customer cards and a reorganized Home and Tools interface. Native visual QA is pending.
+
+Collection reminders are opt-in in Tools. Named notifications are optional; scheduled alerts are refreshed after ledger reads for the next 30 days. Device notification permissions and native testing are required.

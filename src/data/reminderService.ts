@@ -1,0 +1,48 @@
+import {Platform} from 'react-native';
+import * as Notifications from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
+import {defaultReminder,validPreference,reminderPlan,localReminderTime,type ReminderPreference} from '../domain/reminders';
+import {today} from '../domain/ledger';
+import type {Snapshot} from './ledger';
+
+const setting='utang.reminders.v1',prefix='utang-due-v1-',channel='collection-reminders-v1';
+Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
+let tail:Promise<unknown>=Promise.resolve();
+function serial<T>(work:()=>Promise<T>):Promise<T>{const next=tail.then(work);tail=next.catch(()=>undefined);return next;}
+export async function readReminderPreference():Promise<ReminderPreference>{
+ const raw=await SecureStore.getItemAsync(setting);if(raw===null)return {...defaultReminder};const p:unknown=JSON.parse(raw);if(!validPreference(p))throw new Error('Invalid saved reminder settings.');return p;
+}
+async function setupChannel(){
+ if(Platform.OS==='android')await Notifications.setNotificationChannelAsync(channel,{name:'Collection reminders',importance:Notifications.AndroidImportance.DEFAULT,lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE,sound:'default'});
+}
+async function permission(request:boolean){
+ await setupChannel();let state=await Notifications.getPermissionsAsync();
+ if(!state.granted&&request)state=await Notifications.requestPermissionsAsync();
+ return state.granted;
+}
+async function reconcile(data:Snapshot,p:ReminderPreference){
+ const existing=(await Notifications.getAllScheduledNotificationsAsync()).filter(n=>n.identifier.startsWith(prefix));
+ const allowed=p.enabled&&await permission(false);
+ const now=Date.now(),day=today();
+ const plan=allowed?reminderPlan(data.customers,data.debts,data.collections,day,p).map(n=>({...n,when:localReminderTime(n.date,p).getTime()})).filter(n=>n.when>now):[];
+ const desired=new Map(plan.map(n=>[prefix+n.date,n]));
+ let kept=0;
+ for(const n of existing){
+  const wanted=desired.get(n.identifier);
+  if(wanted&&n.content.body===wanted.body&&n.content.title===wanted.title&&n.content.data?.when===wanted.when){desired.delete(n.identifier);kept++;}
+  else await Notifications.cancelScheduledNotificationAsync(n.identifier);
+ }
+ for(const [identifier,n] of desired){
+  if(n.when<=Date.now())continue;
+  await Notifications.scheduleNotificationAsync({identifier,content:{title:n.title,body:n.body,sound:'default',data:{kind:'utang-due',date:n.date,when:n.when}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(n.when),channelId:channel}});
+  kept++;
+ }
+ return {scheduled:kept,allowed};
+}
+export const refreshReminders=(data:Snapshot)=>serial(async()=>reconcile(data,await readReminderPreference()));
+export const saveReminderPreference=(data:Snapshot,p:ReminderPreference)=>serial(async()=>{
+ if(!validPreference(p))throw new Error('Invalid reminder settings.');
+ if(p.enabled&&!await permission(true))throw new Error('Notification permission is off. Enable notifications in device settings.');
+ await SecureStore.setItemAsync(setting,JSON.stringify(p));
+ return reconcile(data,p);
+});
