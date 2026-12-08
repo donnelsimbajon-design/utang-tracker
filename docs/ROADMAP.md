@@ -24,7 +24,8 @@
 - [x] Daily, weekly and monthly receipt summaries
 - [x] 7/30-day collection calendar with separate arrears
 - [x] Digital payment acknowledgments and share action
-- [ ] CSV export
+- [x] Collection CSV export and customer account statements in source
+- [ ] Verify spreadsheet import and native share on Android
 - [ ] Usability testing with fictional records
 - [x] Android preview APK build profile
 - [x] GitHub standalone QA APK workflow (isolated test package)

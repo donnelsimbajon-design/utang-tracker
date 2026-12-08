@@ -35,3 +35,5 @@ Never commit database files or customer data to this public repository. Generate
 See [backup and Android release gates](docs/BACKUP_AND_RELEASE.md). Portable encrypted backup and empty-ledger restore source are beta; do not store real customer data until native recovery is verified.
 
 Collection planning: 7/30-day calendar and shareable payment acknowledgments are implemented in source. Acknowledgments are personal ledger records, not official tax receipts.
+
+Business reporting: customer statements and Excel-compatible CSV collection export are implemented in source. CSV is plaintext; share with trusted recipients only. See docs/REPORTING_AND_PRIVACY.md.
