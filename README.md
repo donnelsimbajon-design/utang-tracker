@@ -53,3 +53,5 @@ Appearance preferences: Light/Dark/System and English/Tagalog/Bisaya dashboard/n
 Native SQLCipher is now required by the development app. Expo Go cannot open the ledger. A verified logical migration retains any original plaintext database for recovery; do not enter real records until native recovery and safe cleanup are tested. See docs/DATABASE_ENCRYPTION.md.
 
 Collection visits and follow-up commitments are tracked separately from monetary records. Backup v3 includes visit history, with backward import of v1/v2. Use the latest app version for restore.
+
+Phase 15 adds grouped promised-payment/follow-up reminders, 7/30-day valid receipt trends, overdue aging, and objective customer payment facts.

@@ -24,17 +24,17 @@ async function reconcile(data:Snapshot,p:ReminderPreference){
  const existing=(await Notifications.getAllScheduledNotificationsAsync()).filter(n=>n.identifier.startsWith(prefix));
  const allowed=p.enabled&&await permission(false);
  const now=Date.now(),day=today();
- const plan=allowed?reminderPlan(data.customers,data.debts,data.collections,day,p).map(n=>({...n,when:localReminderTime(n.date,p).getTime()})).filter(n=>n.when>now):[];
+ const plan=allowed?reminderPlan(data.customers,data.debts,data.collections,day,p,data.visits).map(n=>({...n,when:localReminderTime(n.date,p).getTime()})).filter(n=>n.when>now):[];
  const desired=new Map(plan.map(n=>[prefix+n.date,n]));
  let kept=0;
  for(const n of existing){
   const wanted=desired.get(n.identifier);
-  if(wanted&&n.content.body===wanted.body&&n.content.title===wanted.title&&n.content.data?.when===wanted.when){desired.delete(n.identifier);kept++;}
+  if(wanted&&n.content.body===wanted.body&&n.content.title===wanted.title&&n.content.data?.when===wanted.when&&n.content.data?.kind===(wanted.followCount&&!wanted.dueCount?'utang-followup':'utang-due')){desired.delete(n.identifier);kept++;}
   else await Notifications.cancelScheduledNotificationAsync(n.identifier);
  }
  for(const [identifier,n] of desired){
   if(n.when<=Date.now())continue;
-  await Notifications.scheduleNotificationAsync({identifier,content:{title:n.title,body:n.body,sound:'default',data:{kind:'utang-due',date:n.date,when:n.when}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(n.when),channelId:channel}});
+  await Notifications.scheduleNotificationAsync({identifier,content:{title:n.title,body:n.body,sound:'default',data:{kind:n.followCount&&!n.dueCount?'utang-followup':'utang-due',date:n.date,when:n.when}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(n.when),channelId:channel}});
   kept++;
  }
  return {scheduled:kept,allowed};
