@@ -42,7 +42,7 @@ export function BackupScreen({empty,onBusy,onRestored}:{empty:boolean;onBusy:(v:
   {error?<Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>:null}
   {busy&&<ActivityIndicator color={c.primary}/>}
   <Pressable accessibilityRole="button" accessibilityState={{disabled:busy||(mode==='restore'&&!empty)||password.length<12}} disabled={busy||(mode==='restore'&&!empty)||password.length<12} onPress={mode==='export'?makeBackup:restore} style={[s.chip,s.primary,(busy||(mode==='restore'&&!empty)||password.length<12)&&{opacity:.5}]}><Text style={[s.label,s.white]}>{mode==='export'?'Encrypt & share backup':'Choose backup & restore'}</Text></Pressable>
-  <Text style={s.body}>Beta feature. Verify recovery with sample records first. The live database is not yet encrypted.</Text>
+  <Text style={s.body}>Beta feature. Verify recovery with sample records first. Keep this portable backup independently of the device encryption key.</Text>
  </View>;
 }
 const makeStyles=(c:Palette)=>StyleSheet.create({card:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:r.card,padding:sp.lg,gap:sp.md},heading:{fontSize:24,fontWeight:'800',color:c.text},body:{fontSize:16,color:c.secondary,lineHeight:24},label:{fontSize:16,fontWeight:'700',color:c.text,textAlign:'center'},row:{flexDirection:'row',flexWrap:'wrap',gap:sp.sm},chip:{minHeight:touch,flexGrow:1,padding:sp.md,justifyContent:'center',backgroundColor:c.soft,borderRadius:r.control},primary:{backgroundColor:c.primary},white:{color:c.onPrimary},input:{minHeight:touch,borderWidth:1,borderColor:c.border,borderRadius:r.control,padding:sp.md,fontSize:16,color:c.text},error:{fontSize:16,color:c.error}});

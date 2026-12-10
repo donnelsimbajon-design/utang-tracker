@@ -49,3 +49,5 @@ Phase 10 adds the ledger/checkmark brand, native icon and splash configuration, 
 Collection reminders are opt-in in Tools. Named notifications are optional; scheduled alerts are refreshed after ledger reads for the next 30 days. Device notification permissions and native testing are required.
 
 Appearance preferences: Light/Dark/System and English/Tagalog/Bisaya dashboard/navigation preview. Detailed localization and native visual QA remain pending.
+
+Native SQLCipher is now required by the development app. Expo Go cannot open the ledger. A verified logical migration retains any original plaintext database for recovery; do not enter real records until native recovery and safe cleanup are tested. See docs/DATABASE_ENCRYPTION.md.

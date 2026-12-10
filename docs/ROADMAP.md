@@ -11,7 +11,8 @@
 
 ## Phase 2 — reliability
 - [x] Encrypted logical backup and empty-ledger restore source
-- [ ] Native encryption/recovery drills and device performance validation
+- [x] SQLCipher active database, device-bound key and verified logical migration source
+- [ ] Native encryption/recovery drills, legacy plaintext cleanup and device performance validation
 - [x] Regular-payment reversal with immutable audit history
 - [ ] Correction device QA and down-payment correction workflow
 - [x] Optional device-authentication app lock source

@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import {openEncryptedLedger,legacyLedgerRetained} from './encryptedDatabase';
 import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, validateOrigination, type Frequency, type Item, type Installment} from '../domain/ledger';
 import {schema,migration3,migration4,migration5,migration6} from './schema';
 import {overviewSql,paymentPageSql} from './queries';
@@ -8,7 +9,8 @@ export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
 type Due = {debt_id:number;due_date:string;amount:number};
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
-function db(){ return opening ??= (async()=>{ const d=await SQLite.openDatabaseAsync('utang.db'); await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version'); if ((version?.user_version??0)>6) throw new Error('Database belongs to a newer app version.'); const v=version?.user_version??0; if(v<6) await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);await d.execAsync(migration6);}); return d; })().catch(e=>{opening=undefined;throw e;}); }
+async function initializeSchema(d:SQLite.SQLiteDatabase){await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version');if ((version?.user_version??0)>6)throw new Error('Database belongs to a newer app version.');const v=version?.user_version??0;if(v<6)await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);await d.execAsync(migration6);});}
+function db(){return opening??=openEncryptedLedger(initializeSchema,copyLegacy).catch(e=>{opening=undefined;throw e;});}
 // All access to the shared connection is serialized, including reads.
 let tail:Promise<unknown>=Promise.resolve();
 function serial<T>(work:(d:SQLite.SQLiteDatabase)=>Promise<T>):Promise<T>{const next=tail.then(async()=>work(await db()));tail=next.catch(()=>undefined);return next;}
@@ -65,30 +67,43 @@ export const snapshot=()=>serial(async d=>{
   const collections=debts.flatMap(debt=>allocate((byDebt.get(debt.id)??[]).map(i=>({dueDate:i.due_date,amount:i.amount})),debt.regular_paid,todayDate).map(i=>({...i,debtId:debt.id,customer:debt.customer_name,description:debt.description,frequency:debt.frequency}))).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
   const overview=await d.getFirstAsync<Overview>(overviewSql,todayDate,todayDate);
   if(!overview)throw new Error('Could not read dashboard totals.');
-  return {customers,debts,payments,collections,items,overview};
+  return {customers,debts,payments,collections,items,overview,legacyRetained:legacyLedgerRetained()};
 });
 export type Snapshot=Awaited<ReturnType<typeof snapshot>>;
 
-// Export logical rows, not a live WAL-mode database file. All access is serialized.
-export const exportLedger=()=>serial(async d=>{
+// Export logical rows, not a live WAL-mode database file.
+async function readLogical(d:SQLite.SQLiteDatabase){
  const tables={} as Backup['tables'];
- await d.withTransactionAsync(async()=>{for(const t of tableNames)tables[t]=await d.getAllAsync<Row>('SELECT '+backupTables[t].join(',')+' FROM '+t+' ORDER BY id');});
+ for(const t of tableNames)tables[t]=await d.getAllAsync<Row>('SELECT '+backupTables[t].join(',')+' FROM '+t+' ORDER BY id');
  return validateBackup({format:'utang-ledger',version:2,tables});
+}
+export const exportLedger=()=>serial(async d=>{
+ let backup:Backup|undefined;
+ await d.withTransactionAsync(async()=>{backup=await readLogical(d);});
+ if(!backup)throw new Error('Could not read ledger.');return backup;
 });
+async function insertLogical(d:SQLite.SQLiteDatabase,backup:Backup){
+ for(const t of tableNames){const result=await d.getFirstAsync<{n:number}>('SELECT COUNT(*) AS n FROM '+t);if(result?.n!==0)throw new Error('Restore is only allowed in an empty ledger. Existing records were not changed.');}
+ const insert=async(t:Table,row:Row)=>{
+  const cols=backupTables[t];const values=cols.map(c=>{const v=row[c];if(v===undefined)throw new Error('Missing backup field.');return v;});
+  await d.runAsync('INSERT INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')',...values);
+ };
+ for(const t of ['customers','debts','debt_items','installments'] as const)for(const row of backup.tables[t])await insert(t,t==='debts'&&row.frequency==='unknown'?{...row,frequency:'once',schedule_mode:'legacy'}:row);
+ const reversed=new Map(backup.tables.payment_reversals.map(row=>[row.payment_id,row]));
+ for(const row of backup.tables.payments){await insert('payments',row);const reversal=reversed.get(row.id);if(reversal)await insert('payment_reversals',reversal);}
+ const problems=await d.getAllAsync('PRAGMA foreign_key_check');if(problems.length)throw new Error('Backup has invalid references.');
+ const integrity=await d.getFirstAsync<{quick_check:string}>('PRAGMA quick_check');if(integrity?.quick_check!=='ok')throw new Error('Database integrity check failed.');
+}
+async function copyLegacy(source:SQLite.SQLiteDatabase,target:SQLite.SQLiteDatabase){
+ let original:Backup|undefined;
+ await source.withTransactionAsync(async()=>{original=await readLogical(source);});
+ if(!original)throw new Error('Original ledger could not be validated.');
+ await insertLogical(target,original);
+ const expected={...original,tables:{...original.tables,debts:original.tables.debts.map(r=>r.frequency==='unknown'?{...r,frequency:'once',schedule_mode:'legacy'}:r)}};
+ const actual=await readLogical(target);
+ if(JSON.stringify(expected)!==JSON.stringify(actual))throw new Error('Migrated ledger does not match original records.');
+}
 export const restoreLedger=(input:unknown)=>serial(async d=>{
  const backup=validateBackup(input);
- await d.withTransactionAsync(async()=>{
-  for(const t of tableNames){const result=await d.getFirstAsync<{n:number}>('SELECT COUNT(*) AS n FROM '+t);if(result?.n!==0)throw new Error('Restore is only allowed in an empty ledger. Existing records were not changed.');}
-  const insert=async(t:Table,row:Row)=>{
-   const cols=backupTables[t];const values=cols.map(c=>{const v=row[c];if(v===undefined)throw new Error('Missing backup field.');return v;});
-   await d.runAsync('INSERT INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')',...values);
-  };
-  for(const t of ['customers','debts','debt_items','installments'] as const)for(const row of backup.tables[t])await insert(t,t==='debts'&&row.frequency==='unknown'?{...row,frequency:'once',schedule_mode:'legacy'}:row);
-  // Replay already-corrected receipts with their reversals adjacent, so the
-  // overpayment trigger sees the valid running balance. Preserve IDs/dates.
-  const reversed=new Map(backup.tables.payment_reversals.map(row=>[row.payment_id,row]));
-  for(const row of backup.tables.payments){await insert('payments',row);const reversal=reversed.get(row.id);if(reversal)await insert('payment_reversals',reversal);}
-  const problems=await d.getAllAsync('PRAGMA foreign_key_check');if(problems.length)throw new Error('Backup has invalid references.');
-  const integrity=await d.getFirstAsync<{quick_check:string}>('PRAGMA quick_check');if(integrity?.quick_check!=='ok')throw new Error('Database integrity check failed.');
- });
+ await d.withTransactionAsync(async()=>insertLogical(d,backup));
 });

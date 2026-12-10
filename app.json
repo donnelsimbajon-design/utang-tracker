@@ -18,7 +18,12 @@
       "supportsTablet": true
     },
     "plugins": [
-      "expo-sqlite",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       [
         "expo-local-authentication",
         {

@@ -1,4 +1,4 @@
-name: Android QA preview (personalization)
+name: Android QA preview (encrypted ledger)
 on:
   workflow_dispatch:
   push:
