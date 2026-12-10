@@ -26,6 +26,8 @@
 - [x] SQL dashboard totals and indexed keyset-paginated debt payment history
 - [x] Collection visit history, follow-up queue, improved search and read-only consistency check
 - [x] Unified due/follow-up reminders, receipt trends, aging and customer payment facts
+- [x] Reusable product catalog and reviewed transactional spreadsheet customer entry
+- [ ] Bulk historical debt/payment import, business branding and full database pagination
 - [ ] Replace full snapshot for list/report reads and benchmark on Android
 - [ ] Performance and accessibility review on Android
 

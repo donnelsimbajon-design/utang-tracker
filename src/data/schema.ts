@@ -71,3 +71,9 @@ CREATE TABLE collection_visits(id INTEGER PRIMARY KEY, customer_id INTEGER NOT N
 CREATE INDEX collection_visits_customer ON collection_visits(customer_id,visited_on DESC,id DESC);
 PRAGMA user_version=7;
 `;
+
+export const migration8 = `
+CREATE TABLE products(id INTEGER PRIMARY KEY,name TEXT NOT NULL CHECK(length(trim(name))>0 AND length(name)<=120),unit_price INTEGER NOT NULL CHECK(unit_price>0),created_at TEXT NOT NULL);
+CREATE INDEX product_name ON products(name COLLATE NOCASE,id);
+PRAGMA user_version=8;
+`;

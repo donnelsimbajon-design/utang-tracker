@@ -55,3 +55,5 @@ Native SQLCipher is now required by the development app. Expo Go cannot open the
 Collection visits and follow-up commitments are tracked separately from monetary records. Backup v3 includes visit history, with backward import of v1/v2. Use the latest app version for restore.
 
 Phase 15 adds grouped promised-payment/follow-up reminders, 7/30-day valid receipt trends, overdue aging, and objective customer payment facts.
+
+Phase 16 adds a reusable product catalog and reviewed bulk customer entry from spreadsheet rows. Backup v4 includes the catalog; older backups can be imported. Historical debt/payment bulk import remains pending.
