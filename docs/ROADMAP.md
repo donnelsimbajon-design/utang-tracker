@@ -49,6 +49,8 @@
 - [x] Light/Dark/System theme preferences and partial EN/FIL/CEB dashboard/navigation localization
 - [x] Gradle cache and bounded rate-limit retries
 - [ ] Complete form, report, reminder and accessibility localization with native review
+- [x] Phase 16 CI passed; universal APK inspection and emulator installation gate configured
+- [ ] Confirm emulator gate and direct APK prerelease succeed
 - [ ] Install and verify latest QA APK on device
 - [ ] iOS testing if needed
 

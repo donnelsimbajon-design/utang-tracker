@@ -1,4 +1,4 @@
-name: Android QA preview (collection intelligence)
+name: Android QA preview (Phase 16 installation checks)
 on:
   workflow_dispatch:
   push:
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,19 +37,29 @@ jobs:
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
-            if ./gradlew :app:assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then exit 0; fi
+            if ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86,x86_64 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then exit 0; fi
             if [ "$attempt" = 3 ] || ! grep -Eq '429|Too Many Requests|503 Service Unavailable' "$RUNNER_TEMP/gradle-build.log"; then exit 1; fi
             sleep $((attempt * 45))
           done
-      - name: Verify artifact signature
+      - name: Verify universal APK and manifest
         shell: bash
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           test -f "$apk"
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          "$signer" verify --print-certs "$apk"
+          "$signer" verify --verbose --print-certs "$apk"
+          unzip -tq "$apk"
+          aapt="$(dirname "$signer")/aapt"
+          "$aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.donnelsimbajon.utangtracker.qa'" "$RUNNER_TEMP/apk-badging.txt"
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            unzip -Z1 "$apk" | grep -E "^lib/$abi/[^/]+\.so$" > /dev/null
+          done
+          "$(dirname "$signer")/zipalign" -c -P 16 -v 4 "$apk"
+
           mkdir -p qa-output
           cp "$apk" qa-output/utang-tracker-QA.apk
+          cp "$RUNNER_TEMP/apk-badging.txt" qa-output/APK-METADATA.txt
           (cd qa-output && sha256sum utang-tracker-QA.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
@@ -57,3 +67,70 @@ jobs:
           path: qa-output/
           retention-days: 7
           if-no-files-found: error
+  install-smoke:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: utang-tracker-android-qa
+          path: qa-output
+      - name: Verify downloaded APK checksum
+        working-directory: qa-output
+        run: sha256sum -c SHA256SUMS
+      - name: Install Android emulator system image
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name utang-qa --package "system-images;android-35;google_apis;x86_64"
+          sudo chmod 666 /dev/kvm
+      - name: Install and launch APK on Android 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd utang-qa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+          adb install qa-output/utang-tracker-QA.apk
+          adb shell pm path com.donnelsimbajon.utangtracker.qa
+          adb logcat -c
+          adb shell am start -W -n com.donnelsimbajon.utangtracker.qa/.MainActivity
+          sleep 20
+          adb shell pidof com.donnelsimbajon.utangtracker.qa
+          adb logcat -d -s AndroidRuntime:E | tee "$RUNNER_TEMP/runtime.log"
+          if grep -q 'Process: com.donnelsimbajon.utangtracker.qa,' "$RUNNER_TEMP/runtime.log"; then exit 1; fi
+      - name: Save emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-install-diagnostics
+          path: |
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/runtime.log
+          if-no-files-found: ignore
+          retention-days: 7
+  publish-qa:
+    needs: install-smoke
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: utang-tracker-android-qa
+          path: qa-output
+      - name: Publish direct APK as an explicitly labeled QA prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd qa-output && sha256sum -c SHA256SUMS)
+          tag="qa-phase16-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 16)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 15 emulator installation/launch checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
+          printf 'Direct APK: https://github.com/%s/releases/download/%s/utang-tracker-QA.apk\n' "$GH_REPO" "$tag" >> "$GITHUB_STEP_SUMMARY"

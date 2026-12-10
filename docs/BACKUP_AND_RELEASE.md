@@ -34,3 +34,5 @@ References:
 
 ## GitHub QA APK workflow
 A GitHub Actions workflow builds a standalone, debug-key-signed QA release artifact using Expo prebuild and Gradle. It uses an isolated .qa application ID so test installations do not replace a future production installation. This is not a production release, signing identity is not guaranteed stable across runners, and it must only contain fictional data. It runs on workflow creation/update and is manually runnable afterward. Download the APK artifact only once the run has succeeded; verify the published checksum and test installation. Do not publish QA artifacts to Play Store.
+
+Phase 16 installation hardening: public direct APK prerelease only after archive, signature, ABI, alignment and Android 15 emulator installation/launch checks. See INSTALL_ANDROID.md. Build success is not physical-device verification.

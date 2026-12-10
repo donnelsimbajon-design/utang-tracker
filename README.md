@@ -57,3 +57,5 @@ Collection visits and follow-up commitments are tracked separately from monetary
 Phase 15 adds grouped promised-payment/follow-up reminders, 7/30-day valid receipt trends, overdue aging, and objective customer payment facts.
 
 Phase 16 adds a reusable product catalog and reviewed bulk customer entry from spreadsheet rows. Backup v4 includes the catalog; older backups can be imported. Historical debt/payment bulk import remains pending.
+
+Android installation: see [installation troubleshooting](docs/INSTALL_ANDROID.md). The QA workflow now attempts an emulator installation/launch check before publishing a direct APK as a GitHub prerelease. Use fictional data only.
