@@ -1,4 +1,5 @@
 import {assertMoney,validDate} from './ledger';
+import {outcomes,validateVisit,type Outcome} from './visits';
 
 // The table and column names are constants, never taken from imported data.
 export const backupTables={
@@ -7,26 +8,27 @@ export const backupTables={
  debt_items:['id','debt_id','name','quantity','unit_price'],
  installments:['id','debt_id','due_date','amount'],
  payments:['id','debt_id','amount','paid_on','kind','note','created_at'],
- payment_reversals:['id','payment_id','reason','reversed_on','created_at']
+ payment_reversals:['id','payment_id','reason','reversed_on','created_at'],
+ collection_visits:['id','customer_id','visited_on','outcome','follow_up','note','created_at']
 } as const;
 export type Table=keyof typeof backupTables;
 export type Row=Record<string,string|number>;
-export type Backup={format:'utang-ledger',version:2,tables:Record<Table,Row[]>};
+export type Backup={format:'utang-ledger',version:3,tables:Record<Table,Row[]>};
 export const tableNames=Object.keys(backupTables) as Table[];
 export const MAX_BACKUP_BYTES=64*1024*1024;
 const numberFields=new Set(['id','customer_id','debt_id','payment_id','quantity','unit_price','total','amount']);
 const moneyFields=new Set(['unit_price','total','amount']);
-const dateFields=new Set(['created_on','paid_on','due_date','reversed_on']);
+const dateFields=new Set(['created_on','paid_on','due_date','reversed_on','visited_on']);
 const fail=():never=>{throw new Error('Backup is invalid or contains inconsistent ledger records.');};
 const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=='object'||Array.isArray(v))return fail();return v as Record<string,unknown>;};
 const n=(r:Row,k:string)=>Number(r[k]);
 const str=(r:Row,k:string)=>String(r[k]);
 export function validateBackup(input:unknown):Backup{
- const root=obj(input);if(root.format!=='utang-ledger'||(root.version!==1&&root.version!==2))throw new Error('Unsupported backup format.');
+ const root=obj(input);if(root.format!=='utang-ledger'||(root.version!==1&&root.version!==2&&root.version!==3))throw new Error('Unsupported backup format.');
  const source=obj(root.tables);const tables={} as Record<Table,Row[]>;
  let count=0;
  for(const t of tableNames){
-  const entries=source[t];if(!Array.isArray(entries))return fail();count+=entries.length;if(count>250000)return fail();
+  const entries=t==='collection_visits'&&root.version!==3&&source[t]===undefined?[]:source[t];if(!Array.isArray(entries))return fail();count+=entries.length;if(count>250000)return fail();
   const ids=new Set<number>();
   tables[t]=entries.map(raw=>{
    const r=obj(raw);const row:Row={};
@@ -63,6 +65,7 @@ export function validateBackup(input:unknown):Backup{
  for(const r of tables.payments){const id=n(r,'debt_id'),debt=debts.get(id),kind=str(r,'kind');if(!debt||!['down','regular'].includes(kind)||str(r,'paid_on')<str(debt,'created_on'))return fail();if(kind==='down'){if(down.has(id))return fail();down.set(id,n(r,'amount'));}
   if(!reversals.has(n(r,'id')))sum(paid,id,n(r,'amount'));
  }
+ for(const r of tables.collection_visits){if(!customers.has(n(r,'customer_id'))||!outcomes.includes(str(r,'outcome') as Outcome))return fail();validateVisit(str(r,'visited_on'),str(r,'outcome') as Outcome,str(r,'follow_up'),str(r,'note'),str(r,'visited_on'));}
  for(const [id,r] of debts){const total=n(r,'total');if((str(r,'kind')==='item'&&(itemSums.get(id)??0)!==total)||(scheduled.get(id)??0)+(down.get(id)??0)!==total||(paid.get(id)??0)>total)return fail();}
- return {format:'utang-ledger',version:2,tables};
+ return {format:'utang-ledger',version:3,tables};
 }

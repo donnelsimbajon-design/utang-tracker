@@ -1,7 +1,8 @@
 import * as SQLite from 'expo-sqlite';
 import {openEncryptedLedger,legacyLedgerRetained} from './encryptedDatabase';
 import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, validateOrigination, type Frequency, type Item, type Installment} from '../domain/ledger';
-import {schema,migration3,migration4,migration5,migration6} from './schema';
+import {schema,migration3,migration4,migration5,migration6,migration7} from './schema';
+import {validateVisit,type Visit,type Outcome} from '../domain/visits';
 import {overviewSql,paymentPageSql} from './queries';
 import {backupTables,tableNames,validateBackup,type Backup,type Row,type Table} from '../domain/backup';
 export type Customer = {id:number;name:string;contact:string;collection_group:string};
@@ -9,7 +10,7 @@ export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
 type Due = {debt_id:number;due_date:string;amount:number};
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
-async function initializeSchema(d:SQLite.SQLiteDatabase){await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version');if ((version?.user_version??0)>6)throw new Error('Database belongs to a newer app version.');const v=version?.user_version??0;if(v<6)await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);await d.execAsync(migration6);});}
+async function initializeSchema(d:SQLite.SQLiteDatabase){await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version');if ((version?.user_version??0)>7)throw new Error('Database belongs to a newer app version.');const v=version?.user_version??0;if(v<7)await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);if(v<6)await d.execAsync(migration6);await d.execAsync(migration7);});}
 function db(){return opening??=openEncryptedLedger(initializeSchema,copyLegacy).catch(e=>{opening=undefined;throw e;});}
 // All access to the shared connection is serialized, including reads.
 let tail:Promise<unknown>=Promise.resolve();
@@ -55,6 +56,21 @@ export const paymentHistoryPage=(debtId:number,cursor:HistoryCursor|null=null)=>
  const entries=rows.slice(0,25);const last=entries.at(-1);
  return {entries,next:rows.length>25&&last?{paid_on:last.paid_on,id:last.id}:null};
 });
+export const recordVisit=(customerId:number,visited:string,outcome:Outcome,followUp:string,note:string)=>serial(async d=>{
+ const v=validateVisit(visited,outcome,followUp,note,today());
+ await d.runAsync('INSERT INTO collection_visits(customer_id,visited_on,outcome,follow_up,note,created_at) VALUES(?,?,?,?,?,?)',customerId,v.visited_on,v.outcome,v.follow_up,v.note,new Date().toISOString());
+});
+export const visitHistory=(customerId:number,cursor:{visited_on:string;id:number}|null=null)=>serial(async d=>{
+ const rows=await d.getAllAsync<Visit>('SELECT * FROM collection_visits WHERE customer_id=? AND (? IS NULL OR visited_on<? OR (visited_on=? AND id<?)) ORDER BY visited_on DESC,id DESC LIMIT 26',customerId,cursor?.visited_on??null,cursor?.visited_on??null,cursor?.visited_on??null,cursor?.id??0);
+ const entries=rows.slice(0,25),last=entries.at(-1);
+ return {entries,next:rows.length>25&&last?{visited_on:last.visited_on,id:last.id}:null};
+});
+export const checkLedger=()=>serial(async d=>{
+ const check=await d.getFirstAsync<{quick_check:string}>('PRAGMA quick_check');
+ if(check?.quick_check!=='ok'||(await d.getAllAsync('PRAGMA foreign_key_check')).length)throw new Error('Ledger integrity check failed. Preserve your records and verified backup.');
+ await readLogical(d);
+ const cipher=await d.getFirstAsync<{cipher_version:string}>('PRAGMA cipher_version');if(!cipher?.cipher_version)throw new Error('SQLCipher unavailable.');
+});
 export const snapshot=()=>serial(async d=>{
   const customers=await d.getAllAsync<Customer>('SELECT * FROM customers ORDER BY name,id');
   const stored=await d.getAllAsync<Debt&{schedule_mode:string}>('SELECT * FROM debt_balances ORDER BY id DESC');
@@ -67,7 +83,8 @@ export const snapshot=()=>serial(async d=>{
   const collections=debts.flatMap(debt=>allocate((byDebt.get(debt.id)??[]).map(i=>({dueDate:i.due_date,amount:i.amount})),debt.regular_paid,todayDate).map(i=>({...i,debtId:debt.id,customer:debt.customer_name,description:debt.description,frequency:debt.frequency}))).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
   const overview=await d.getFirstAsync<Overview>(overviewSql,todayDate,todayDate);
   if(!overview)throw new Error('Could not read dashboard totals.');
-  return {customers,debts,payments,collections,items,overview,legacyRetained:legacyLedgerRetained()};
+  const visits=await d.getAllAsync<Visit>('SELECT v.* FROM collection_visits v WHERE v.id=(SELECT x.id FROM collection_visits x WHERE x.customer_id=v.customer_id ORDER BY x.visited_on DESC,x.id DESC LIMIT 1)');
+  return {customers,debts,payments,collections,items,overview,visits,legacyRetained:legacyLedgerRetained()};
 });
 export type Snapshot=Awaited<ReturnType<typeof snapshot>>;
 
@@ -75,7 +92,7 @@ export type Snapshot=Awaited<ReturnType<typeof snapshot>>;
 async function readLogical(d:SQLite.SQLiteDatabase){
  const tables={} as Backup['tables'];
  for(const t of tableNames)tables[t]=await d.getAllAsync<Row>('SELECT '+backupTables[t].join(',')+' FROM '+t+' ORDER BY id');
- return validateBackup({format:'utang-ledger',version:2,tables});
+ return validateBackup({format:'utang-ledger',version:3,tables});
 }
 export const exportLedger=()=>serial(async d=>{
  let backup:Backup|undefined;
@@ -91,6 +108,7 @@ async function insertLogical(d:SQLite.SQLiteDatabase,backup:Backup){
  for(const t of ['customers','debts','debt_items','installments'] as const)for(const row of backup.tables[t])await insert(t,t==='debts'&&row.frequency==='unknown'?{...row,frequency:'once',schedule_mode:'legacy'}:row);
  const reversed=new Map(backup.tables.payment_reversals.map(row=>[row.payment_id,row]));
  for(const row of backup.tables.payments){await insert('payments',row);const reversal=reversed.get(row.id);if(reversal)await insert('payment_reversals',reversal);}
+ for(const row of backup.tables.collection_visits)await insert('collection_visits',row);
  const problems=await d.getAllAsync('PRAGMA foreign_key_check');if(problems.length)throw new Error('Backup has invalid references.');
  const integrity=await d.getFirstAsync<{quick_check:string}>('PRAGMA quick_check');if(integrity?.quick_check!=='ok')throw new Error('Database integrity check failed.');
 }

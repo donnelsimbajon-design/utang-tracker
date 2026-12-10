@@ -1,0 +1,4 @@
+
+const test=require('node:test');const assert=require('node:assert/strict');const {validateVisit,followUps}=require('../.test-build/visits.js');
+test('promised follow-up required, dates validated',()=>{assert.throws(()=>validateVisit('2026-12-09','promised','','','2026-12-10'));assert.throws(()=>validateVisit('2026-12-11','contacted','','','2026-12-10'));assert.throws(()=>validateVisit('2026-12-09','not_home','2026-12-08','','2026-12-10'));assert.equal(validateVisit('2026-12-09','promised','2026-12-10',' test ','2026-12-10').note,'test');});
+test('latest visit supersedes prior commitment; settled account excluded',()=>{const v=(id,customer,follow)=>({id,customer_id:customer,visited_on:'2026-12-09',outcome:'contacted',follow_up:follow,note:'',created_at:'2026-12-09'});const rows=[v(1,1,'2026-12-10'),v(2,1,''),v(3,2,'2026-12-10'),v(4,3,'2026-12-10')];assert.deepEqual(followUps(rows,new Map([[1,100],[2,100],[3,0]]),'2026-12-10').map(x=>x.id),[3]);});

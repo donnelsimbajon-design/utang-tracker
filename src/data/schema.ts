@@ -64,3 +64,10 @@ export const migration6 = `
 CREATE INDEX IF NOT EXISTS payment_history_page ON payments(debt_id,paid_on DESC,id DESC);
 PRAGMA user_version=6;
 `;
+
+// Visit notes are separate from immutable monetary transactions.
+export const migration7 = `
+CREATE TABLE collection_visits(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), visited_on TEXT NOT NULL, outcome TEXT NOT NULL CHECK(outcome IN ('not_home','no_payment','promised','contacted')), follow_up TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '' CHECK(length(note)<=500), created_at TEXT NOT NULL, CHECK(follow_up='' OR follow_up>=visited_on), CHECK(outcome<>'promised' OR follow_up<>''));
+CREATE INDEX collection_visits_customer ON collection_visits(customer_id,visited_on DESC,id DESC);
+PRAGMA user_version=7;
+`;

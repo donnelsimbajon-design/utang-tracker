@@ -51,3 +51,5 @@ Collection reminders are opt-in in Tools. Named notifications are optional; sche
 Appearance preferences: Light/Dark/System and English/Tagalog/Bisaya dashboard/navigation preview. Detailed localization and native visual QA remain pending.
 
 Native SQLCipher is now required by the development app. Expo Go cannot open the ledger. A verified logical migration retains any original plaintext database for recovery; do not enter real records until native recovery and safe cleanup are tested. See docs/DATABASE_ENCRYPTION.md.
+
+Collection visits and follow-up commitments are tracked separately from monetary records. Backup v3 includes visit history, with backward import of v1/v2. Use the latest app version for restore.

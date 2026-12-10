@@ -1,0 +1,5 @@
+# Collection visits and follow-ups
+
+Record a customer-level visit with date, outcome, optional note and follow-up. A promise requires a date. No visit alters debt schedules, balances, payments or automatic due reminders. The newest visit by date and ID controls the separate follow-up queue; a newer visit with no follow-up clears the prior commitment. Only customers with positive outstanding balances appear in the due queue. Follow-up dates are not new installment contracts and do not trigger notifications in this phase. The owner can record a real hulog separately.
+
+History loads 25 at a time with stable cursors; snapshots load only latest visits. Search supports accent-insensitive word matches, formatted phone numbers and exact #ID. Schema v7 adds visits; portable backup v3 includes them and imports v1/v2 without visits. Earlier app releases cannot read v3 backups. Consistency check is read-only (SQLite quick_check, FK check, logical ledger validation and SQLCipher presence), not a substitute for recovery testing. Native QA remains pending.

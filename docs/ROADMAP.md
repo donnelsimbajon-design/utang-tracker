@@ -24,6 +24,7 @@
 - [x] FIFO payment allocation preview and calendar progressive display
 - [x] Due-now route summaries with distinct customer counts and drill-down
 - [x] SQL dashboard totals and indexed keyset-paginated debt payment history
+- [x] Collection visit history, follow-up queue, improved search and read-only consistency check
 - [ ] Replace full snapshot for list/report reads and benchmark on Android
 - [ ] Performance and accessibility review on Android
 
