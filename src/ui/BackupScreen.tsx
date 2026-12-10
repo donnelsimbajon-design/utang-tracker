@@ -6,9 +6,9 @@ import * as Sharing from 'expo-sharing';
 import {exportLedger,restoreLedger} from '../data/ledger';
 import {encryptBackup,decryptBackup} from '../data/backupCrypto';
 import {MAX_BACKUP_BYTES} from '../domain/backup';
-import {colors as c,space as sp,radius as r,touch} from './theme';
+import {useAppearance,useStyles,type Palette,space as sp,radius as r,touch} from './theme';
 
-export function BackupScreen({empty,onBusy,onRestored}:{empty:boolean;onBusy:(v:boolean)=>void;onRestored:()=>Promise<void>}){
+export function BackupScreen({empty,onBusy,onRestored}:{empty:boolean;onBusy:(v:boolean)=>void;onRestored:()=>Promise<void>}){const c=useAppearance().palette;const s=useStyles(makeStyles);
  const [password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[mode,setMode]=useState<'export'|'restore'>('export'),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const lock=useRef(false);
  const run=async(action:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);onBusy(true);setError('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Backup operation failed.');}finally{lock.current=false;setBusy(false);onBusy(false);}};
@@ -45,4 +45,4 @@ export function BackupScreen({empty,onBusy,onRestored}:{empty:boolean;onBusy:(v:
   <Text style={s.body}>Beta feature. Verify recovery with sample records first. The live database is not yet encrypted.</Text>
  </View>;
 }
-const s=StyleSheet.create({card:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:r.card,padding:sp.lg,gap:sp.md},heading:{fontSize:24,fontWeight:'800',color:c.text},body:{fontSize:16,color:c.secondary,lineHeight:24},label:{fontSize:16,fontWeight:'700',color:c.text,textAlign:'center'},row:{flexDirection:'row',flexWrap:'wrap',gap:sp.sm},chip:{minHeight:touch,flexGrow:1,padding:sp.md,justifyContent:'center',backgroundColor:c.soft,borderRadius:r.control},primary:{backgroundColor:c.primary},white:{color:c.onPrimary},input:{minHeight:touch,borderWidth:1,borderColor:c.border,borderRadius:r.control,padding:sp.md,fontSize:16,color:c.text},error:{fontSize:16,color:c.error}});
+const makeStyles=(c:Palette)=>StyleSheet.create({card:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:r.card,padding:sp.lg,gap:sp.md},heading:{fontSize:24,fontWeight:'800',color:c.text},body:{fontSize:16,color:c.secondary,lineHeight:24},label:{fontSize:16,fontWeight:'700',color:c.text,textAlign:'center'},row:{flexDirection:'row',flexWrap:'wrap',gap:sp.sm},chip:{minHeight:touch,flexGrow:1,padding:sp.md,justifyContent:'center',backgroundColor:c.soft,borderRadius:r.control},primary:{backgroundColor:c.primary},white:{color:c.onPrimary},input:{minHeight:touch,borderWidth:1,borderColor:c.border,borderRadius:r.control,padding:sp.md,fontSize:16,color:c.text},error:{fontSize:16,color:c.error}});

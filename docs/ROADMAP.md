@@ -41,6 +41,9 @@
 - [x] Opt-in local due-customer reminders (rolling 30-day schedule, optional names)
 - [x] Native date pickers with typed date fallback
 - [ ] Verify notification delivery, cancellation and date picker on Android
+- [x] Light/Dark/System theme preferences and partial EN/FIL/CEB dashboard/navigation localization
+- [x] Gradle cache and bounded rate-limit retries
+- [ ] Complete form, report, reminder and accessibility localization with native review
 - [ ] Install and verify latest QA APK on device
 - [ ] iOS testing if needed
 

@@ -2,8 +2,8 @@ import React,{useState} from 'react';
 import {Alert,Pressable,Share,StyleSheet,Text,View} from 'react-native';
 import {statementText,type Statement} from '../domain/statements';
 import {peso} from '../domain/ledger';
-import {colors as c,space as sp,radius as r,touch} from './theme';
-export function StatementScreen({statement:s,onDebt}:{statement:Statement;onDebt:(id:number)=>void}){
+import {useAppearance,useStyles,type Palette,space as sp,radius as r,touch} from './theme';
+export function StatementScreen({statement:s,onDebt}:{statement:Statement;onDebt:(id:number)=>void}){const c=useAppearance().palette;const styles=useStyles(makeStyles);
  const [limit,setLimit]=useState(20),[debtLimit,setDebtLimit]=useState(20);
  const share=()=>Alert.alert('Share customer statement?','Includes this customer’s name, debts and payment history. Check the recipient before sending.',[{text:'Cancel',style:'cancel'},{text:'Share',onPress:()=>{void Share.share({message:statementText(s),title:'Customer account statement'}).catch(()=>Alert.alert('Unable to share','Try again.'));}}]);
  return <View style={styles.wrap}>
@@ -21,4 +21,4 @@ export function StatementScreen({statement:s,onDebt}:{statement:Statement;onDebt
   {limit<s.history.length&&<Pressable accessibilityRole="button" style={styles.card} onPress={()=>setLimit(x=>x+20)}><Text style={styles.link}>Show more payments ({s.history.length-limit} remaining)</Text></Pressable>}
  </View>;
 }
-const styles=StyleSheet.create({wrap:{gap:sp.md},heading:{fontSize:28,fontWeight:'800',color:c.text},title:{fontSize:20,fontWeight:'700',color:c.text},body:{fontSize:16,color:c.text,lineHeight:24},muted:{fontSize:14,color:c.secondary,lineHeight:20},hero:{backgroundColor:c.primary,borderRadius:r.card,padding:sp.xl,gap:sp.sm},white:{color:c.onPrimary,fontSize:16},amount:{color:c.onPrimary,fontSize:32,fontWeight:'800',fontVariant:['tabular-nums']},card:{backgroundColor:c.surface,borderRadius:r.card,padding:sp.lg,borderWidth:1,borderColor:c.border,gap:sp.sm,minHeight:touch},button:{backgroundColor:c.primary,minHeight:touch,borderRadius:r.control,alignItems:'center',justifyContent:'center',padding:sp.md},buttonText:{color:c.onPrimary,fontSize:16,fontWeight:'700'},link:{color:c.primary,fontSize:16,fontWeight:'700'},warning:{color:c.warning,fontWeight:'700'}});
+const makeStyles=(c:Palette)=>StyleSheet.create({wrap:{gap:sp.md},heading:{fontSize:28,fontWeight:'800',color:c.text},title:{fontSize:20,fontWeight:'700',color:c.text},body:{fontSize:16,color:c.text,lineHeight:24},muted:{fontSize:14,color:c.secondary,lineHeight:20},hero:{backgroundColor:c.primary,borderRadius:r.card,padding:sp.xl,gap:sp.sm},white:{color:c.onPrimary,fontSize:16},amount:{color:c.onPrimary,fontSize:32,fontWeight:'800',fontVariant:['tabular-nums']},card:{backgroundColor:c.surface,borderRadius:r.card,padding:sp.lg,borderWidth:1,borderColor:c.border,gap:sp.sm,minHeight:touch},button:{backgroundColor:c.primary,minHeight:touch,borderRadius:r.control,alignItems:'center',justifyContent:'center',padding:sp.md},buttonText:{color:c.onPrimary,fontSize:16,fontWeight:'700'},link:{color:c.primary,fontSize:16,fontWeight:'700'},warning:{color:c.warning,fontWeight:'700'}});

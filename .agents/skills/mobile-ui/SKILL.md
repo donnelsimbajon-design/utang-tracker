@@ -37,3 +37,6 @@ Use native inputs and pressable components, persistent visible labels, inline va
 
 ## Definition of done
 A user can create a customer, enter an item with weekly installments, verify the schedule, record a partial hulog and locate the updated balance without guidance. A small-screen user with larger text can perform the same flow. No confusing money movement language, clipped controls, color-only status, untested balance logic, or inaccessible tap targets.
+
+## Appearance
+Use the AppearanceContext/useStyles palette for every screen. Never hardcode text or surface colors. Both palettes must maintain 4.5:1 for normal text. Language preview covers dashboard/navigation only; do not claim full localization. Test both themes and translations on narrow screens with large text.

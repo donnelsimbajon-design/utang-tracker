@@ -2,9 +2,9 @@ import React,{useMemo,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {collectionCalendar,dueOnDate} from '../domain/calendar';
 import {peso} from '../domain/ledger';
-import {colors as c,space as sp,radius as r,touch} from './theme';
+import {useAppearance,useStyles,type Palette,space as sp,radius as r,touch} from './theme';
 type Row={debtId:number;dueDate:string;balance:number;customer:string;description:string};
-export function CalendarScreen({rows,day,onDebt,onArrears}:{rows:Row[];day:string;onDebt:(id:number)=>void;onArrears:()=>void}){
+export function CalendarScreen({rows,day,onDebt,onArrears}:{rows:Row[];day:string;onDebt:(id:number)=>void;onArrears:()=>void}){const c=useAppearance().palette;const s=useStyles(makeStyles);
  const [days,setDays]=useState<7|30>(7),[selected,setSelected]=useState(day),[limit,setLimit]=useState(30);
  const result=useMemo(()=>collectionCalendar(rows,day,days),[rows,day,days]);
  const active=result.days.some(d=>d.date===selected)?selected:day;
@@ -22,4 +22,4 @@ export function CalendarScreen({rows,day,onDebt,onArrears}:{rows:Row[];day:strin
  {chosen.length>limit&&<Pressable style={s.card} accessibilityRole="button" onPress={()=>setLimit(n=>n+30)}><Text style={s.label}>Show more ({chosen.length-limit} remaining)</Text></Pressable>}
  </View>;
 }
-const s=StyleSheet.create({container:{gap:sp.md},heading:{fontSize:28,fontWeight:'800',color:c.text},title:{fontSize:20,fontWeight:'700',color:c.text},body:{fontSize:16,lineHeight:24,color:c.secondary},row:{flexDirection:'row',flexWrap:'wrap',gap:sp.sm},chip:{minHeight:touch,minWidth:touch,padding:sp.md,justifyContent:'center',backgroundColor:c.soft,borderRadius:r.control},active:{backgroundColor:c.primary},white:{color:c.onPrimary},label:{fontSize:16,fontWeight:'700',color:c.text},small:{fontSize:13,color:c.secondary},hero:{backgroundColor:c.primary,padding:sp.xl,borderRadius:r.card,gap:sp.sm},amount:{fontSize:32,fontWeight:'800',color:c.onPrimary,fontVariant:['tabular-nums']},card:{backgroundColor:c.surface,padding:sp.lg,borderRadius:r.card,borderWidth:1,borderColor:c.border,gap:sp.sm,minHeight:touch},balance:{fontSize:24,fontWeight:'800',color:c.primary,fontVariant:['tabular-nums']},date:{flexGrow:1,flexBasis:'29%',minWidth:touch,minHeight:touch,padding:sp.sm,gap:4,borderRadius:r.control,backgroundColor:c.soft}});
+const makeStyles=(c:Palette)=>StyleSheet.create({container:{gap:sp.md},heading:{fontSize:28,fontWeight:'800',color:c.text},title:{fontSize:20,fontWeight:'700',color:c.text},body:{fontSize:16,lineHeight:24,color:c.secondary},row:{flexDirection:'row',flexWrap:'wrap',gap:sp.sm},chip:{minHeight:touch,minWidth:touch,padding:sp.md,justifyContent:'center',backgroundColor:c.soft,borderRadius:r.control},active:{backgroundColor:c.primary},white:{color:c.onPrimary},label:{fontSize:16,fontWeight:'700',color:c.text},small:{fontSize:13,color:c.secondary},hero:{backgroundColor:c.primary,padding:sp.xl,borderRadius:r.card,gap:sp.sm},amount:{fontSize:32,fontWeight:'800',color:c.onPrimary,fontVariant:['tabular-nums']},card:{backgroundColor:c.surface,padding:sp.lg,borderRadius:r.card,borderWidth:1,borderColor:c.border,gap:sp.sm,minHeight:touch},balance:{fontSize:24,fontWeight:'800',color:c.primary,fontVariant:['tabular-nums']},date:{flexGrow:1,flexBasis:'29%',minWidth:touch,minHeight:touch,padding:sp.sm,gap:4,borderRadius:r.control,backgroundColor:c.soft}});
