@@ -79,14 +79,25 @@ jobs:
       - name: Verify downloaded APK checksum
         working-directory: qa-output
         run: sha256sum -c SHA256SUMS
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Install Android emulator system image
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | avdmanager create avd --force --name utang-qa --package "system-images;android-35;google_apis;x86_64"
+          sdkmanager_bin="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
+          test -x "$sdkmanager_bin"
+          avdmanager_bin="$(dirname "$sdkmanager_bin")/avdmanager"
+          test -x "$avdmanager_bin"
+          "$sdkmanager_bin" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          "$avdmanager_bin" create avd --force --name utang-qa --package "system-images;android-36;google_apis;x86_64" <<< no
+          test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-      - name: Install and launch APK on Android 15
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Install and launch APK on Android 16
         shell: bash
         run: |
           set -euo pipefail
@@ -132,5 +143,5 @@ jobs:
           set -euo pipefail
           (cd qa-output && sha256sum -c SHA256SUMS)
           tag="qa-phase16-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 16)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 15 emulator installation/launch checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 16)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation/launch checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
           printf 'Direct APK: https://github.com/%s/releases/download/%s/utang-tracker-QA.apk\n' "$GH_REPO" "$tag" >> "$GITHUB_STEP_SUMMARY"
