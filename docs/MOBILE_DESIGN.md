@@ -3,7 +3,7 @@
 The authoritative implementation checklist is [Mobile UI skill](../.agents/skills/mobile-ui/SKILL.md).
 
 ## Visual direction
-Friendly, modern Philippine digital ledger: warm neutral canvas, deep emerald actions, generous spacing, prominent peso figures and plain language. Design for Android first; keep iOS behavior native.
+Phase 17 uses iOS-inspired grouped surfaces, neutral canvas, high-contrast blue actions, large left-aligned headings, quieter secondary controls, native system typography and an icon-and-label tab bar. The existing launcher identity remains unchanged. This is an Android-first React Native app, not an Apple product; native dialogs remain platform-specific.
 
 | Screen | Primary action | Supporting content |
 |---|---|---|
@@ -19,3 +19,11 @@ Maria buys a ₱6,000 cellphone, gives ₱1,000 down, agrees to ₱500 weekly. T
 
 ## Release gate
 Design review and Android device usability testing are required before public release. Test real interaction on a small screen, with enlarged system text and the software keyboard visible. A Markdown skill is a standard, not proof of a beautiful or fully accessible running app.
+
+## Phase 17 design review
+- Home prioritizes outstanding balance, due now and collected today, with a single collections button, grouped shortcuts and compact recent records.
+- Forms have a visible top Back control and no main tab bar while editing. Existing bottom Back remains. The prior navigation model (return to tab, not a history stack) is retained.
+- Collections shows date filters and search first; schedule/group filters are collapsible with their active values always visible.
+- Neutral light/dark palettes, 48dp minimum action targets, 52dp fields/buttons, wrapped metrics and a 640dp content width cap. No new native dependencies or ledger/database migration.
+- CI checks palette contrast and ledger regressions; Android 16 clean-install smoke verifies visible dashboard text and captures a screenshot artifact. Visual review on device, large text, dark mode, filled ledgers and actual payment recording are pending. The screenshot check is not a complete accessibility or UX test.
+- QA signing can vary across CI runs. Back up before an update; never uninstall existing records without a verified backup. Download the direct GitHub release asset (around 95 MB), not an incomplete ChatGPT attachment.

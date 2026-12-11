@@ -50,8 +50,16 @@
 - [x] Gradle cache and bounded rate-limit retries
 - [ ] Complete form, report, reminder and accessibility localization with native review
 - [x] Phase 16 CI passed; universal APK inspection and emulator installation gate configured
-- [ ] Confirm emulator gate and direct APK prerelease succeed
+- [x] Phase 16 Android 16 emulator gate and direct QA prerelease succeeded
 - [ ] Install and verify latest QA APK on device
 - [ ] iOS testing if needed
 
 No real customer records until privacy and recovery gates are met.
+
+## Phase 17 — iOS-inspired usability redesign
+- [x] Shared neutral light/dark design tokens and typography; preserve system font and native dialogs
+- [x] Home balance summary, grouped shortcuts, compact recent records, contextual Back and tab navigation
+- [x] Collapsible collection schedule/group filters and clearer primary payment actions
+- [ ] CI, Android 16 dashboard smoke and screenshot review for Phase 17
+- [ ] Mom's physical-device usability feedback with fictional customers; long names, large fonts, dark mode and payment flow
+- [ ] Complete localization and production signing/data recovery before real records

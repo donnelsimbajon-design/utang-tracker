@@ -1,4 +1,4 @@
-name: Android QA preview (Phase 16 installation checks)
+name: Android QA preview (Phase 17 installation checks)
 on:
   workflow_dispatch:
   push:
@@ -122,6 +122,11 @@ jobs:
           adb shell am start -W -n com.donnelsimbajon.utangtracker.qa/.MainActivity
           sleep 20
           adb shell pidof com.donnelsimbajon.utangtracker.qa
+          adb shell uiautomator dump /sdcard/utang-qa.xml
+          adb pull /sdcard/utang-qa.xml "$RUNNER_TEMP/home.xml"
+          adb exec-out screencap -p > "$RUNNER_TEMP/home.png"
+          grep -Fq 'Business overview' "$RUNNER_TEMP/home.xml"
+          grep -Fq 'Total outstanding' "$RUNNER_TEMP/home.xml"
           adb logcat -d -s AndroidRuntime:E | tee "$RUNNER_TEMP/runtime.log"
           if grep -q 'Process: com.donnelsimbajon.utangtracker.qa,' "$RUNNER_TEMP/runtime.log"; then exit 1; fi
       - name: Save emulator diagnostics
@@ -132,6 +137,8 @@ jobs:
           path: |
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/runtime.log
+            ${{ runner.temp }}/home.xml
+            ${{ runner.temp }}/home.png
           if-no-files-found: ignore
           retention-days: 7
   publish-qa:
@@ -152,6 +159,6 @@ jobs:
         run: |
           set -euo pipefail
           (cd qa-output && sha256sum -c SHA256SUMS)
-          tag="qa-phase16-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 16)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation/launch checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
+          tag="qa-phase17-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 17)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation/launch and empty Home accessibility text checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
           printf 'Direct APK: https://github.com/%s/releases/download/%s/utang-tracker-QA.apk\n' "$GH_REPO" "$tag" >> "$GITHUB_STEP_SUMMARY"
