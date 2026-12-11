@@ -67,3 +67,6 @@ No real customer records until privacy and recovery gates are met.
 - [x] Phase 17 welcome guide, persistent first-launch preference and focused dashboard activity source
 - [x] Dashboard tests for overdue/current split and valid recent receipts
 - [ ] Verify new welcome and dashboard screenshots, first-run navigation and populated ledger on Android
+
+## Phase 18–23 — customer records, collections and recovery
+See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Complete Phase 17 Android smoke and verify actual recovery before using real records.

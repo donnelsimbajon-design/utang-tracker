@@ -1,4 +1,4 @@
-name: Android QA preview (Phase 17 installation checks)
+name: Android QA preview (Phase 17 compact dashboard checks)
 on:
   workflow_dispatch:
   push:
