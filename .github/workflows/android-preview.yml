@@ -1,4 +1,4 @@
-name: Android QA preview (Phase 18 customer records checks)
+name: Android QA preview (Phase 19 backup recovery checks)
 on:
   workflow_dispatch:
   push:
@@ -186,6 +186,6 @@ jobs:
         run: |
           set -euo pipefail
           (cd qa-output && sha256sum -c SHA256SUMS)
-          tag="qa-phase18-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 18)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation, first welcome, empty dashboard and welcome persistence after relaunch checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
+          tag="qa-phase19-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 19)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation, first welcome, empty dashboard and welcome persistence after relaunch checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
           printf 'Direct APK: https://github.com/%s/releases/download/%s/utang-tracker-QA.apk\n' "$GH_REPO" "$tag" >> "$GITHUB_STEP_SUMMARY"

@@ -6,6 +6,7 @@ import {validateVisit,type Visit,type Outcome} from '../domain/visits';
 import {productFields,parseCustomerBatch,type Product} from '../domain/catalog';
 import {overviewSql,paymentPageSql} from './queries';
 import {backupTables,tableNames,validateBackup,type Backup,type Row,type Table} from '../domain/backup';
+import {backupCanonical} from '../domain/backupStatus';
 export type Customer = {id:number;name:string;contact:string;collection_group:string};
 export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash'|'item';description:string;total:number;created_on:string;frequency:Frequency|'unknown';paid:number;regular_paid:number;balance:number};
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
@@ -140,5 +141,5 @@ async function copyLegacy(source:SQLite.SQLiteDatabase,target:SQLite.SQLiteDatab
 }
 export const restoreLedger=(input:unknown)=>serial(async d=>{
  const backup=validateBackup(input);
- await d.withTransactionAsync(async()=>insertLogical(d,backup));
+ await d.withTransactionAsync(async()=>{await insertLogical(d,backup);const restored=await readLogical(d);if(backupCanonical(restored)!==backupCanonical(backup))throw new Error('Restored records do not match the backup. No changes were committed.');});
 });

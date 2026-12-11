@@ -77,3 +77,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Statement escaping, customer isolation and status tests added
 - [ ] Native PDF/image/print output, Android profile flow, long names and recovery tests
 - [ ] Private customer photos after encrypted attachment storage and backup support (deferred)
+
+## Phase 19 — backup and sync
+- [x] Grouped Backup & sync screen, manual encrypted Drive/Files sharing, selected-file verification and changed-ledger status
+- [x] Restore preview and exact transactional comparison
+- [ ] Native end-to-end external save/restore drill, stable signing
+- [ ] Google OAuth and direct Sheets/Drive integration; requires owner-configured Google Cloud project and signing certificate

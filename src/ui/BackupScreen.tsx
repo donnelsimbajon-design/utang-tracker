@@ -1,48 +1,69 @@
-import React,{useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {File,Paths} from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import {exportLedger,restoreLedger} from '../data/ledger';
 import {encryptBackup,decryptBackup} from '../data/backupCrypto';
-import {MAX_BACKUP_BYTES} from '../domain/backup';
+import {fingerprint,readStamp,saveStamp} from '../data/backupVerification';
+import {backupState,backupSummary,type BackupStamp} from '../domain/backupStatus';
+import {MAX_BACKUP_BYTES,type Backup} from '../domain/backup';
+import {peso} from '../domain/ledger';
+import {Icon} from './Brand';
 import {useAppearance,useStyles,type Palette,space as sp,radius as r,touch} from './theme';
-
+type Mode='export'|'verify'|'restore';
 export function BackupScreen({empty,onBusy,onRestored}:{empty:boolean;onBusy:(v:boolean)=>void;onRestored:()=>Promise<void>}){const c=useAppearance().palette;const s=useStyles(makeStyles);
- const [password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[mode,setMode]=useState<'export'|'restore'>('export'),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[mode,setMode]=useState<Mode>('export'),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [stamp,setStamp]=useState<BackupStamp|null>(null),[current,setCurrent]=useState<string|null>(null),[notice,setNotice]=useState(''),[preview,setPreview]=useState<Backup|null>(null);
  const lock=useRef(false);
- const run=async(action:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);onBusy(true);setError('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Backup operation failed.');}finally{lock.current=false;setBusy(false);onBusy(false);}};
- const clear=()=>{setPassword('');setRepeat('');};
+ useEffect(()=>{let alive=true;void Promise.all([readStamp(),exportLedger()]).then(([saved,ledger])=>{if(alive){setStamp(saved);setCurrent(fingerprint(ledger));}}).catch(()=>{if(alive)setNotice('Could not check the backup status. You can still verify a saved file.');});return()=>{alive=false;};},[]);
+ const run=async(action:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);onBusy(true);setError('');setNotice('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Backup operation failed.');}finally{lock.current=false;setBusy(false);onBusy(false);}};
+ const clear=()=>{setPassword('');setRepeat('');setPreview(null);};
+ const switchMode=(m:Mode)=>{setMode(m);setError('');setNotice('');clear();};
+ const checkCurrent=async()=>{const hash=fingerprint(await exportLedger());setCurrent(hash);return hash;};
+ const recordVerified=async(hash:string)=>{const next={verifiedAt:new Date().toISOString(),fingerprint:hash};await saveStamp(next);setStamp(next);};
  const makeBackup=()=>void run(async()=>{
   if(password!==repeat)throw new Error('Passphrases do not match.');
   if(!await Sharing.isAvailableAsync())throw new Error('File sharing is unavailable on this device.');
-  const envelope=await encryptBackup(await exportLedger(),password);
-  const file=new File(Paths.cache,'utang-backup-'+Date.now()+'.utang');
+  const ledger=await exportLedger();const envelope=await encryptBackup(ledger,password);
+  if(fingerprint(await decryptBackup(envelope,password))!==fingerprint(ledger))throw new Error('Backup self-check failed. No file was shared.');
+  const file=new File(Paths.cache,'utang-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.utang');
   file.create();file.write(envelope);
-  await Sharing.shareAsync(file.uri,{mimeType:'application/octet-stream',dialogTitle:'Save encrypted backup'});
-  clear();Alert.alert('Backup prepared','Keep a copy outside this app and store the passphrase separately. Check that the file was saved.');
+  // Keep the encrypted cache file available for asynchronous receivers. The OS may reclaim it.
+  if(await file.text()!==envelope)throw new Error('Backup file could not be verified.');
+  await Sharing.shareAsync(file.uri,{mimeType:'application/octet-stream',dialogTitle:'Save encrypted backup to Drive or Files'});
+  setCurrent(fingerprint(ledger));clear();setMode('verify');setNotice('Choose the copy saved outside this app and enter its passphrase again. Opening the share menu does not prove it was uploaded.');
  });
- const restore=()=>void run(async()=>{
-  if(!empty)throw new Error('Restore requires an empty ledger.');
-  const picked=await DocumentPicker.getDocumentAsync({type:'*/*',copyToCacheDirectory:true});
-  if(picked.canceled)return;
+ const choose=()=>void run(async()=>{
+  setPreview(null);if(mode==='restore'&&!empty)throw new Error('Restore requires an empty ledger.');
+  const picked=await DocumentPicker.getDocumentAsync({type:'*/*',copyToCacheDirectory:true});if(picked.canceled)return;
   const asset=picked.assets[0];if(!asset)throw new Error('No backup selected.');
-  const file=new File(asset.uri);if((asset.size??file.size)>MAX_BACKUP_BYTES)throw new Error('Backup file is too large.');
-  const backup=await decryptBackup(await file.text(),password);
-  await restoreLedger(backup);clear();await onRestored();Alert.alert('Ledger restored','Your backup records have been restored. Review the balances before continuing.');
+  const file=new File(asset.uri);
+  let backup:Backup;
+  try{if(!file.exists||file.size<=0||(asset.size??0)>MAX_BACKUP_BYTES||file.size>MAX_BACKUP_BYTES)throw new Error('Backup file is missing, empty or too large.');backup=await decryptBackup(await file.text(),password);}
+  finally{try{if(file.uri.startsWith(Paths.cache.uri.endsWith('/')?Paths.cache.uri:Paths.cache.uri+'/')&&file.exists)file.delete();}catch{/* copied encrypted cache cleanup only */}}
+  setPassword('');
+  if(mode==='verify'){const hash=fingerprint(backup),live=await checkCurrent();await recordVerified(hash);setNotice(hash===live?'Selected copy verified against your current ledger. Keep it outside the app and confirm its location in Drive.':'Selected copy is readable but differs from this ledger. Create a fresh backup before relying on it.');}
+  else setNotice('Review the selected backup before restoring.');
+  setPreview(backup);
  });
- return <View style={s.card}>
-  <Text style={s.heading}>Backup & restore</Text>
-  <Text style={s.body}>Keep a password-protected copy outside this device. The backup contains customer, utang, installment and payment history.</Text>
-  <View style={s.row}>{(['export','restore'] as const).map(x=><Pressable key={x} disabled={busy} accessibilityRole="button" accessibilityState={{selected:mode===x,disabled:busy}} onPress={()=>{setMode(x);setError('');clear();}} style={[s.chip,mode===x&&s.primary]}><Text style={[s.label,mode===x&&s.white]}>{x==='export'?'Create backup':'Restore backup'}</Text></Pressable>)}</View>
-  <Text style={s.label}>Backup passphrase (12+ characters)</Text>
-  <TextInput accessibilityLabel="Backup passphrase" autoCapitalize="none" autoCorrect={false} secureTextEntry editable={!busy} value={password} onChangeText={setPassword} style={s.input}/>
-  {mode==='export'&&<><Text style={s.label}>Repeat passphrase</Text><TextInput accessibilityLabel="Repeat passphrase" autoCapitalize="none" autoCorrect={false} secureTextEntry editable={!busy} value={repeat} onChangeText={setRepeat} style={s.input}/></>}
-  <Text style={s.body}>{mode==='export'?'Choose a strong passphrase you can safely store. There is no password reset.':'Restore is available only on an empty ledger. Existing records are never overwritten.'}</Text>
-  {error?<Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>:null}
-  {busy&&<ActivityIndicator color={c.primary}/>}
-  <Pressable accessibilityRole="button" accessibilityState={{disabled:busy||(mode==='restore'&&!empty)||password.length<12}} disabled={busy||(mode==='restore'&&!empty)||password.length<12} onPress={mode==='export'?makeBackup:restore} style={[s.chip,s.primary,(busy||(mode==='restore'&&!empty)||password.length<12)&&{opacity:.5}]}><Text style={[s.label,s.white]}>{mode==='export'?'Encrypt & share backup':'Choose backup & restore'}</Text></Pressable>
-  <Text style={s.body}>Beta feature. Verify recovery with sample records first. Keep this portable backup independently of the device encryption key.</Text>
- </View>;
+ const restore=()=>{if(!preview||!empty||lock.current)return;const selected=preview;Alert.alert('Restore this backup?','All records in the selected backup will be restored into an empty ledger. Existing records cannot be overwritten.',[{text:'Cancel',style:'cancel'},{text:'Restore',onPress:()=>void run(async()=>{await restoreLedger(selected);clear();await onRestored();const hash=await checkCurrent();try{await recordVerified(hash);setNotice('Restored records match the selected backup. Keep the original recovery file.');}catch{setNotice('Records restored. Backup status could not be saved; verify the external copy again.');}Alert.alert('Ledger restored','Review your restored balances and history.');})}]);};
+ const state=backupState(stamp,current),facts=preview?backupSummary(preview):null;
+ const action=(label:string,fn:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:busy||disabled}} disabled={busy||disabled} onPress={fn} style={({pressed})=>[s.button,primary&&s.primary,(busy||disabled)&&{opacity:.5},pressed&&{opacity:.75}]}><Text style={[s.actionText,primary&&s.white]}>{label}</Text></Pressable>;
+ return <View style={s.wrap}><Text accessibilityRole="header" style={s.heading}>Backup & sync</Text><Text style={s.body}>Protect your records if your phone is lost or damaged.</Text>
+ <View style={s.card}><View style={s.row}><View style={s.icon}><Icon name="lock" size={26}/></View><View style={{flex:1,gap:4}}><Text style={s.title}>Encrypted recovery backup</Text><Text style={[s.status,state==='changed'&&{color:c.warning}]}>{state==='current'?'Selected copy matches ledger':state==='changed'?'Ledger changed since verification':state==='unknown'?'Status not checked':'No verified copy yet'}</Text></View></View>
+ <Text style={s.body}>Last file verification: {stamp?new Date(stamp.verifiedAt).toLocaleString():'Never'}</Text><Text style={s.muted}>Verification checks the selected file, not its cloud location or continued availability.</Text></View>
+ <View style={s.card}><View style={s.row}><View style={s.icon}><Icon name="backup" size={25}/></View><View style={{flex:1,gap:4}}><Text style={s.title}>Google Drive</Text><Text style={s.muted}>Manual export · No account linked</Text></View></View><Text style={s.body}>Choose Drive in the system share menu to save an encrypted copy. Open Drive to confirm the upload. Keep the passphrase separately.</Text>{action('Create encrypted backup',()=>switchMode('export'),true)}</View>
+ <View style={s.card}><View style={s.row}><View style={s.icon}><Icon name="reports" size={25}/></View><View style={{flex:1,gap:4}}><Text style={s.title}>Google Sheets</Text><Text style={s.muted}>Not connected</Text></View></View><Text style={s.body}>Direct account connection and spreadsheet reporting are planned for Phase 20. A readable spreadsheet is not an encrypted recovery backup.</Text></View>
+ <View style={s.card}><Text style={s.title}>{mode==='export'?'Create a backup':mode==='verify'?'Verify saved backup':'Restore records'}</Text><View style={s.options}>{(['export','verify','restore'] as const).map(m=><Pressable key={m} accessibilityRole="button" accessibilityState={{selected:mode===m,disabled:busy}} disabled={busy} onPress={()=>switchMode(m)} style={[s.button,mode===m&&s.primary]}><Text style={[s.actionText,mode===m&&s.white]}>{m==='export'?'Create':m==='verify'?'Verify':'Restore'}</Text></Pressable>)}</View>
+ <Text style={s.label}>Backup passphrase (12–256 characters)</Text><TextInput accessibilityLabel="Backup passphrase" autoCapitalize="none" autoCorrect={false} secureTextEntry editable={!busy} value={password} onChangeText={setPassword} style={s.input}/>
+ {mode==='export'&&<><Text style={s.label}>Repeat passphrase</Text><TextInput accessibilityLabel="Repeat passphrase" autoCapitalize="none" autoCorrect={false} secureTextEntry editable={!busy} value={repeat} onChangeText={setRepeat} style={s.input}/></>}
+ <Text style={s.body}>{mode==='export'?'There is no passphrase reset. Store it safely.':mode==='verify'?'Select the file you saved to Drive or another independent location. Verification does not change any records.':'Restore is only allowed into a completely empty ledger.'}</Text>
+ {mode==='restore'&&!empty&&<Text style={s.status}>Existing records detected. Restore unavailable.</Text>}
+ {action(mode==='export'?'Encrypt & share backup':'Choose backup file',mode==='export'?makeBackup:choose,true,password.length<12||password.length>256||(mode==='restore'&&!empty))}
+ {busy&&<ActivityIndicator color={c.primary}/>}
+ {error?<Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>:null}{notice?<Text accessibilityLiveRegion="polite" style={s.body}>{notice}</Text>:null}
+ {facts&&<View style={s.inset}><Text style={s.title}>Selected backup</Text><Text style={s.body}>{facts.customers} customers · {facts.debts} debts</Text><Text style={s.body}>{facts.payments} payment records · {facts.rows} total rows</Text><Text style={s.label}>Outstanding {peso(facts.outstanding)}</Text>{mode==='restore'&&action('Confirm restore',restore,true,!empty)}</View>}
+ </View><Text style={s.muted}>QA version. Test recovery on another device with fictional records before storing actual customer data.</Text></View>;
 }
-const makeStyles=(c:Palette)=>StyleSheet.create({card:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:r.card,padding:sp.lg,gap:sp.md},heading:{fontSize:24,fontWeight:'800',color:c.text},body:{fontSize:16,color:c.secondary,lineHeight:24},label:{fontSize:16,fontWeight:'700',color:c.text,textAlign:'center'},row:{flexDirection:'row',flexWrap:'wrap',gap:sp.sm},chip:{minHeight:touch,flexGrow:1,padding:sp.md,justifyContent:'center',backgroundColor:c.soft,borderRadius:r.control},primary:{backgroundColor:c.primary},white:{color:c.onPrimary},input:{minHeight:touch,borderWidth:1,borderColor:c.border,borderRadius:r.control,padding:sp.md,fontSize:16,color:c.text},error:{fontSize:16,color:c.error}});
+const makeStyles=(c:Palette)=>StyleSheet.create({wrap:{gap:sp.lg},heading:{fontSize:32,lineHeight:39,fontWeight:'700',color:c.text},title:{fontSize:19,lineHeight:25,fontWeight:'600',color:c.text},card:{backgroundColor:c.surface,borderRadius:r.card,padding:sp.lg,gap:sp.md},row:{flexDirection:'row',alignItems:'center',gap:sp.md},icon:{width:48,height:48,backgroundColor:c.soft,borderRadius:r.control,alignItems:'center',justifyContent:'center'},status:{fontSize:15,lineHeight:21,color:c.primary,fontWeight:'600'},body:{fontSize:16,color:c.text,lineHeight:23},muted:{fontSize:14,color:c.secondary,lineHeight:20},label:{fontSize:15,fontWeight:'600',color:c.text},options:{flexDirection:'row',flexWrap:'wrap',gap:sp.sm},button:{minHeight:touch,flexGrow:1,padding:sp.md,justifyContent:'center',backgroundColor:c.soft,borderRadius:r.control},primary:{backgroundColor:c.primary},actionText:{fontSize:16,color:c.primary,fontWeight:'600',textAlign:'center'},white:{color:c.onPrimary},input:{minHeight:52,borderWidth:1,borderColor:c.border,borderRadius:r.control,padding:sp.md,fontSize:16,color:c.text},error:{fontSize:16,color:c.error},inset:{backgroundColor:c.canvas,borderRadius:r.control,padding:sp.md,gap:sp.sm}});
