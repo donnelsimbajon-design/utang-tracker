@@ -63,3 +63,7 @@ No real customer records until privacy and recovery gates are met.
 - [ ] CI, Android 16 dashboard smoke and screenshot review for Phase 17
 - [ ] Mom's physical-device usability feedback with fictional customers; long names, large fonts, dark mode and payment flow
 - [ ] Complete localization and production signing/data recovery before real records
+
+- [x] Phase 17 welcome guide, persistent first-launch preference and focused dashboard activity source
+- [x] Dashboard tests for overdue/current split and valid recent receipts
+- [ ] Verify new welcome and dashboard screenshots, first-run navigation and populated ledger on Android

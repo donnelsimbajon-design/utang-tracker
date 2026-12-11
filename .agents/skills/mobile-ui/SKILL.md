@@ -40,3 +40,6 @@ A user can create a customer, enter an item with weekly installments, verify the
 
 ## Appearance
 Use the AppearanceContext/useStyles palette for every screen. Never hardcode text or surface colors. Both palettes must maintain 4.5:1 for normal text. Language preview covers dashboard/navigation only; do not claim full localization. Test both themes and translations on narrow screens with large text.
+
+## First launch and dashboard
+Welcome should be optional after first use, replayable from Tools, private, and free of permission prompts or sample entries. Home shows real balances, today's collections and arrears separately with clear labels, plus at most three recent valid payments. Fresh ledgers have a meaningful first action. Avoid adding dense charts when the main task is collection.

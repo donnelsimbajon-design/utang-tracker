@@ -27,3 +27,8 @@ Design review and Android device usability testing are required before public re
 - Neutral light/dark palettes, 48dp minimum action targets, 52dp fields/buttons, wrapped metrics and a 640dp content width cap. No new native dependencies or ledger/database migration.
 - CI checks palette contrast and ledger regressions; Android 16 clean-install smoke verifies visible dashboard text and captures a screenshot artifact. Visual review on device, large text, dark mode, filled ledgers and actual payment recording are pending. The screenshot check is not a complete accessibility or UX test.
 - QA signing can vary across CI runs. Back up before an update; never uninstall existing records without a verified backup. Download the direct GitHub release asset (around 95 MB), not an incomplete ChatGPT attachment.
+
+## Phase 17 — first impression and dashboard polish
+- One-time welcome after the privacy gate, with a local persisted preference, no account or permission prompt, a scrollable introduction and a safe-area Get started button. Tools can replay it. If preference storage fails, the user may continue for the session.
+- Dashboard uses live outstanding and collected totals, separate today's dues and overdue amounts (both included in due now), and three recent valid receipts. No fake charts or sample money in the installed app. New ledgers guide the owner to add a first customer, then create a first utang.
+- New utang labels customer, debt details and schedule sections. Keep existing data and domain logic. The Android release gate now checks the welcome, real empty dashboard and persistence after force-stop/relaunch and stores screenshots for review. Physical-device review and populated-ledger workflows remain pending.
