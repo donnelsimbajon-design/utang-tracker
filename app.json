@@ -2,7 +2,7 @@
   "expo": {
     "name": "Utang Tracker",
     "slug": "utang-tracker",
-    "version": "0.1.0",
+    "version": "0.24.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
@@ -11,7 +11,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand-mark.png",
         "backgroundColor": "#12664E"
-      }
+      },
+      "versionCode": 24
     },
     "ios": {
       "bundleIdentifier": "com.donnelsimbajon.utangtracker",

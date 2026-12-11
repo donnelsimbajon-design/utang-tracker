@@ -84,7 +84,21 @@ try:
     enter("Search customers","QA Sample")
     assert any("QA Sample Customer" in n.get("text","") or "QA Sample Customer" in n.get("content-desc","") for n in dump().iter("node"))
     shot("customer-search")
-    print("Offline native smoke: customer, cash debt, partial payment, receipt, restart and search passed.")
+    # Open the actual customer row rather than matching adjacent text.
+    node=next(n for n in dump().iter("node") if n.get("content-desc","").startswith("QA Sample Customer,"))
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
+    adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
+    time.sleep(1)
+    assert money_seen("850.00"),"Customer profile balance differs from receipt"
+    shot("customer-profile")
+    tap("Back to ledger",False)
+    tap("Collections",False)
+    tap("Collection center · 1")
+    tap("Partially paid")
+    find("QA Sample Customer")
+    assert money_seen("850.00"),"Partial-payment queue balance differs"
+    shot("partial-collection-queue")
+    print("Offline native smoke: customer, debt, partial payment, receipt, restart, search, profile and partial queue passed.")
 finally:
     try:
         shot("last-screen")

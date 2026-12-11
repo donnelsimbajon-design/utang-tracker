@@ -108,3 +108,11 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [ ] Native smoke pass, visual review at small/large font and dark mode, recovery drill and stable signing
 - [ ] Full SQL keyset paging and bounded snapshot/report reads (not yet implemented)
 - [ ] Expo Doctor compatibility, Google configured live test, complete localization and production release
+
+## Phase 24 — release candidate 0.24.0
+- [x] Align React Native patch with Expo Doctor recommendation; make Doctor blocking in CI and APK build
+- [x] Distinguish committed payment from display refresh error; prevent retrying an already saved transaction from the edit form
+- [x] Versioned QA build metadata, signing evidence, diagnostics, extended customer profile and partial collection smoke source
+- [x] Written user acceptance and independent recovery checklist
+- [ ] Latest CI, APK publication, emulator screenshots, physical-device acceptance and independent backup restore
+- [ ] Stable owner-controlled signing and Google OAuth configuration before production
