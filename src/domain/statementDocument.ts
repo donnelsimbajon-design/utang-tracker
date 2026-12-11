@@ -1,6 +1,6 @@
 import {peso} from './ledger';
 import type {Statement} from './statements';
-export const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]??ch));
+export const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,ch=>(({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[ch]??ch));
 const cash=(n:number)=>escapeHtml(peso(n));
 const cell=(s:string)=>'<td>'+s+'</td>';
 const row=(...values:string[])=>'<tr>'+values.map(cell).join('')+'</tr>';
