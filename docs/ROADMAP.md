@@ -70,3 +70,10 @@ No real customer records until privacy and recovery gates are met.
 
 ## Phase 18–23 — customer records, collections and recovery
 See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Complete Phase 17 Android smoke and verify actual recovery before using real records.
+
+## Phase 18 — customer profiles and shareable records
+- [x] Compact customer search and status filters, account profile, next future installment totals and per-debt payment actions in source
+- [x] Full customer PDF and print, bounded balance-summary picture share, individual PDF receipt and print in source
+- [x] Statement escaping, customer isolation and status tests added
+- [ ] Native PDF/image/print output, Android profile flow, long names and recovery tests
+- [ ] Private customer photos after encrypted attachment storage and backup support (deferred)
