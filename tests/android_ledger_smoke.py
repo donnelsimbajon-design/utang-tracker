@@ -1,0 +1,89 @@
+"""Fictional-data Android UI test. Run only on a disposable QA emulator."""
+import os, re, subprocess, time, xml.etree.ElementTree as ET
+from pathlib import Path
+out=Path(os.environ["RUNNER_TEMP"])/"ledger-smoke"
+out.mkdir(exist_ok=True)
+package="com.donnelsimbajon.utangtracker.qa"
+def adb(*args):
+    return subprocess.check_output(["adb",*map(str,args)],timeout=30)
+def dump():
+    adb("shell","uiautomator","dump","/sdcard/utang-qa.xml")
+    return ET.fromstring(adb("shell","cat","/sdcard/utang-qa.xml"))
+def shot(name):
+    (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
+    (out/(name+".xml")).write_bytes(ET.tostring(dump(),encoding="utf-8"))
+def locate(root,label):
+    return next((n for n in root.iter("node") if label in (n.get("text"),n.get("content-desc"))),None)
+def swipe(direction="down"):
+    size=adb("shell","wm","size").decode()
+    w,h=map(int,re.findall(r"(\d+)x(\d+)",size)[-1])
+    a,b=(.76,.29) if direction=="down" else (.29,.76)
+    adb("shell","input","swipe",w//2,int(h*a),w//2,int(h*b),450)
+    time.sleep(.4)
+def find(label,scroll=True):
+    for direction,count in [("down",1),("up",5),("down",14)] if scroll else [("down",4)]:
+        for i in range(count):
+            node=locate(dump(),label)
+            if node is not None:return node
+            if scroll:swipe(direction)
+            else:time.sleep(1)
+    shot("missing-"+re.sub(r"[^a-zA-Z0-9]","_",label)[:50])
+    raise AssertionError("Missing UI label: "+label)
+def tap(label,scroll=True):
+    node=find(label,scroll)
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
+    assert x2>x1 and y2>y1,label
+    adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
+    time.sleep(.7)
+def enter(label,value,clear=False):
+    tap(label)
+    if clear:
+        adb("shell","input","keyevent","KEYCODE_MOVE_END")
+        for _ in range(24):adb("shell","input","keyevent","KEYCODE_DEL")
+    adb("shell","input","text",value.replace(" ","%s"))
+    adb("shell","input","keyevent",4)
+    time.sleep(.5)
+def exists(label):
+    find(label,False)
+def money_seen(amount):
+    # Intl formatting may use a currency prefix or nonbreaking spaces.
+    for n in dump().iter("node"):
+        for v in (n.get("text",""),n.get("content-desc","")):
+            if amount in v:return True
+    return False
+try:
+    adb("shell","svc","wifi","disable")
+    adb("shell","svc","data","disable")
+    tap("Add first customer",False)
+    enter("Customer name","QA Sample Customer")
+    tap("Save customer")
+    tap("OK",False)
+    tap("Create first utang",False)
+    enter("Description (optional)","QA Cash")
+    enter("Cash amount (PHP)","1000")
+    tap("One-time")
+    tap("Save utang")
+    tap("OK",False)
+    tap("Utang",False)
+    tap("Record hulog")
+    enter("Amount received (PHP)","150",True)
+    tap("Review payment")
+    tap("Save payment",False)
+    exists("Digital resibo")
+    assert money_seen("850.00"),"Expected remaining balance 850.00"
+    shot("partial-payment-receipt")
+    adb("shell","am","force-stop",package)
+    adb("shell","am","start","-W","-n",package+"/.MainActivity")
+    time.sleep(10)
+    exists("Business overview")
+    assert money_seen("850.00"),"Balance did not persist after restart"
+    shot("offline-reopened")
+    tap("Customers",False)
+    enter("Search customers","QA Sample")
+    assert any("QA Sample Customer" in n.get("text","") or "QA Sample Customer" in n.get("content-desc","") for n in dump().iter("node"))
+    shot("customer-search")
+    print("Offline native smoke: customer, cash debt, partial payment, receipt, restart and search passed.")
+finally:
+    shot("last-screen")
+    adb("shell","svc","wifi","enable")
+    adb("shell","svc","data","enable")

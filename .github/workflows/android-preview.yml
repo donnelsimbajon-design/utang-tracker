@@ -1,4 +1,4 @@
-name: Android QA preview (Phase 22 collection recovery checks)
+name: Android QA preview (Phase 23 offline ledger smoke)
 on:
   workflow_dispatch:
   push:
@@ -10,11 +10,14 @@ on:
       - 'package.json'
       - 'app.json'
       - 'assets/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'package-lock.json'
 permissions:
   contents: read
 concurrency:
   group: android-qa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -80,6 +83,7 @@ jobs:
       ANDROID_USER_HOME: /tmp/utang-android-user
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: utang-tracker-android-qa
@@ -151,6 +155,7 @@ jobs:
           adb shell uiautomator dump /sdcard/utang-qa.xml
           adb pull /sdcard/utang-qa.xml "$RUNNER_TEMP/reopened.xml"
           grep -Fq 'Business overview' "$RUNNER_TEMP/reopened.xml"
+          python3 tests/android_ledger_smoke.py
           adb logcat -d -s AndroidRuntime:E | tee "$RUNNER_TEMP/runtime.log"
           if grep -q 'Process: com.donnelsimbajon.utangtracker.qa,' "$RUNNER_TEMP/runtime.log"; then exit 1; fi
       - name: Save emulator diagnostics
@@ -166,6 +171,7 @@ jobs:
             ${{ runner.temp }}/welcome.xml
             ${{ runner.temp }}/welcome.png
             ${{ runner.temp }}/reopened.xml
+            ${{ runner.temp }}/ledger-smoke/
           if-no-files-found: ignore
           retention-days: 7
   publish-qa:
@@ -186,6 +192,6 @@ jobs:
         run: |
           set -euo pipefail
           (cd qa-output && sha256sum -c SHA256SUMS)
-          tag="qa-phase22-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 22)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation, first welcome, empty dashboard and welcome persistence after relaunch checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
+          tag="qa-phase23-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker Android QA (Phase 23)" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation, first welcome, empty dashboard and welcome persistence after relaunch, offline customer/debt/payment recording and balance persistence checked. Not production signed; physical device, database recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt
           printf 'Direct APK: https://github.com/%s/releases/download/%s/utang-tracker-QA.apk\n' "$GH_REPO" "$tag" >> "$GITHUB_STEP_SUMMARY"

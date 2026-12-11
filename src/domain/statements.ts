@@ -13,8 +13,8 @@ export function customerStatement(customer:Customer,debts:Debt[],payments:Paymen
  let dueNow=0;const next=new Map<number,{date:string;amount:number}>();const dueByDebt=new Map<number,number>();
  for(const d of dues){if(!ids.has(d.debtId)||d.balance<=0)continue;if(d.dueDate<=day){dueNow+=d.balance;dueByDebt.set(d.debtId,(dueByDebt.get(d.debtId)??0)+d.balance);}
  else {const old=next.get(d.debtId);if(!old||d.dueDate<old.date)next.set(d.debtId,{date:d.dueDate,amount:d.balance});else if(d.dueDate===old.date)old.amount+=d.balance;}}
- const ownItems=items.filter(i=>ids.has(i.debt_id)).map(i=>({debt_id:i.debt_id,name:i.name,quantity:i.quantity,unit_price:i.unit_price}));
- const entries=records.map(d=>({...d,nextDue:next.get(d.id)?.date??null,nextAmount:next.get(d.id)?.amount??0,dueNow:dueByDebt.get(d.id)??0,items:ownItems.filter(i=>i.debt_id===d.id)}));
+ const ownItems=new Map<number,Item[]>();for(const i of items){if(!ids.has(i.debt_id))continue;const rows=ownItems.get(i.debt_id)??[];rows.push({debt_id:i.debt_id,name:i.name,quantity:i.quantity,unit_price:i.unit_price});ownItems.set(i.debt_id,rows);}
+ const entries=records.map(d=>({...d,nextDue:next.get(d.id)?.date??null,nextAmount:next.get(d.id)?.amount??0,dueNow:dueByDebt.get(d.id)??0,items:ownItems.get(d.id)??[]}));
  const nextDate=entries.reduce<string|null>((date,d)=>d.nextDue&&(date===null||d.nextDue<date)?d.nextDue:date,null);
  const nextAmount=entries.filter(d=>nextDate!==null&&d.nextDue===nextDate).reduce((n,d)=>n+d.nextAmount,0);
  const insightDues=dues.filter(d=>ids.has(d.debtId)).map(d=>({debtId:d.debtId,dueDate:d.dueDate,amount:d.amount}));

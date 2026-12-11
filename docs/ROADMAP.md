@@ -100,3 +100,11 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Unified customer collection queue, filters, catch-up preview, payment method in private note, follow-up date shortcuts and individual reminder preferences in source
 - [x] Dashboard lifetime collections/customer count, customer list progress and next unpaid date, profile latest visit
 - [ ] Current CI, native populated-ledger testing, dark mode, print and recovery QA; no production readiness claim
+
+## Phase 23 — release hardening (incremental)
+- [x] Prepared customer search, memoized filtering, statement item grouping, lazy charts and bounded installment rendering
+- [x] Coalesced recurring reminders per customer, 1000-customer/100000-row synthetic regression coverage
+- [x] Extended emulator QA source for offline customer/debt/partial payment and persisted balance/search
+- [ ] Native smoke pass, visual review at small/large font and dark mode, recovery drill and stable signing
+- [ ] Full SQL keyset paging and bounded snapshot/report reads (not yet implemented)
+- [ ] Expo Doctor compatibility, Google configured live test, complete localization and production release

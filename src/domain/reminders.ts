@@ -14,15 +14,16 @@ export function reminderPlan(customers:Customer[],debts:Debt[],dues:Due[],day:st
  validDate(day);if(!validPreference(p))throw new Error('Invalid reminder settings.');
  if(!p.enabled)return [];
  const names=new Map(customers.map(c=>[c.id,c.name])),owners=new Map(debts.map(d=>[d.id,d.customer_id]));
- const days=new Map<string,{dues:Set<number>;follow:Set<number>}>(),end=addDays(day,29);
+ const days=new Map<string,{dues:Set<number>;follow:Set<number>}>(),end=addDays(day,29),repeatFrom=new Map<number,string>();
  const group=(date:string)=>{let g=days.get(date);if(!g){g={dues:new Set(),follow:new Set()};days.set(date,g);}return g;};
  for(const r of dues){
   if(r.balance<=0||r.dueDate>end)continue;
   const id=owners.get(r.debtId);if(id===undefined||!names.has(id))continue;
   const date=r.dueDate<day?day:r.dueDate;
   if(r.dueDate>=day?p.scheduled!==false:p.overdue!==false)group(date).dues.add(id);
-  if(p.repeatUnpaid){for(let offset=0;offset<=29;offset++){const next=addDays(date,offset);if(next>end)break;if(next>r.dueDate)group(next).dues.add(id);}}
+  if(p.repeatUnpaid){const first=r.dueDate<day?day:addDays(r.dueDate,1);const prior=repeatFrom.get(id);if(first<=end&&(prior===undefined||first<prior))repeatFrom.set(id,first);}
  }
+ if(p.repeatUnpaid)for(const [id,first] of repeatFrom){for(let i=0;i<30;i++){const date=addDays(first,i);if(date>end)break;group(date).dues.add(id);}}
  const balances=new Map<number,number>();for(const debt of debts)balances.set(debt.customer_id,(balances.get(debt.customer_id)??0)+(debt.balance??0));
  if(p.promises!==false)for(const visit of latestVisits(visits).values()){if(!visit.follow_up||visit.follow_up>end||!names.has(visit.customer_id)||(balances.get(visit.customer_id)??0)<=0)continue;group(visit.follow_up<day?day:visit.follow_up).follow.add(visit.customer_id);}
  return [...days].sort(([a],[b])=>a.localeCompare(b)).map(([date,g])=>{const ids=new Set([...g.dues,...g.follow]);
