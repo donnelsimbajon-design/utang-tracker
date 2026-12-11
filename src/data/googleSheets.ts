@@ -50,7 +50,7 @@ export async function connectSheets():Promise<Link|null>{
 type TabProps={sheetId:number;title:string;gridProperties?:{rowCount:number;columnCount:number}};
 type Metadata={sheets:{properties:TabProps}[]};
 export async function syncSheets(link:Link):Promise<Link>{
- configure();const auth=await GoogleSignin.signInSilently();if(!isSuccessResponse(auth)||auth.data.user.id!==link.accountId||!auth.data.scopes.includes(scope))throw new Error('Reconnect the linked Google account before syncing.');
+ configure();const auth=await GoogleSignin.signInSilently();if(auth.type!=='success'||auth.data.user.id!==link.accountId||!auth.data.scopes.includes(scope))throw new Error('Reconnect the linked Google account before syncing.');
  const token=(await GoogleSignin.getTokens()).accessToken;
  await verifyFile(token,link);
  const ledger=await exportLedger(),date=new Date().toISOString(),day=today(),tabs=sheetsReport(ledger,day,date);

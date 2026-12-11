@@ -7,9 +7,10 @@ import {sharePdf,printDocument,sharePng} from '../data/statementExport';
 import {peso} from '../domain/ledger';
 import {Avatar,Icon,Progress,Shortcut} from './Brand';
 import {PaymentInsights} from './PaymentInsights';
+import {outcomeLabels,type Visit} from '../domain/visits';
 import {useAppearance,useStyles,type Palette,space as sp,radius as r,touch} from './theme';
-type Props={statement:Statement;onDebt:(id:number)=>void;onPay:(id:number)=>void;onAdd:()=>void;onEdit:()=>void;onVisit:()=>void;onReceipt:(id:number)=>void;onBusy:(value:boolean)=>void};
-export function StatementScreen({statement:s,onDebt,onPay,onAdd,onEdit,onVisit,onReceipt,onBusy}:Props){
+type Props={statement:Statement;latestVisit?:Visit;onDebt:(id:number)=>void;onPay:(id:number)=>void;onAdd:()=>void;onEdit:()=>void;onVisit:()=>void;onReceipt:(id:number)=>void;onBusy:(value:boolean)=>void};
+export function StatementScreen({statement:s,latestVisit,onDebt,onPay,onAdd,onEdit,onVisit,onReceipt,onBusy}:Props){
  const c=useAppearance().palette;const styles=useStyles(makeStyles);
  const [limit,setLimit]=useState(20),[debtLimit,setDebtLimit]=useState(20),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const locked=useRef(false),summary=useRef<View>(null);
@@ -28,6 +29,7 @@ export function StatementScreen({statement:s,onDebt,onPay,onAdd,onEdit,onVisit,o
   {open.length===1?action('Record hulog',()=>onPay(open[0]!.id),true):open.length>1?<Text style={styles.muted}>Choose the specific utang below to record a hulog.</Text>:action('Add utang',onAdd,true)}
   <View style={styles.card}><Text style={styles.title}>Share or print</Text><Text style={styles.muted}>PDF and print include complete payment history. Picture contains only the balance summary above.</Text><View style={styles.metrics}>{action('Share PDF',()=>run('pdf'),true)}{action('Share picture',()=>run('image'))}{action('Print statement',()=>run('print'))}{action('Share text',()=>run('text'))}</View>{busy&&<Text style={styles.muted}>Preparing your record…</Text>}{error?<Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>:null}</View>
   <View style={styles.card}><Shortcut icon="plus" label="Add another utang" detail="Cash or item" onPress={()=>{if(!locked.current)onAdd();}}/><View style={styles.rule}/><Shortcut icon="settings" label="Edit customer" detail="Name, contact and group" onPress={()=>{if(!locked.current)onEdit();}}/><View style={styles.rule}/><Shortcut icon="calendar" label="Record collection visit" detail="No payment or promised payment date" onPress={()=>{if(!locked.current)onVisit();}}/></View>
+  {latestVisit&&<View style={styles.card}><Text style={styles.title}>Latest collection visit</Text><Text style={styles.body}>{latestVisit.visited_on} · {outcomeLabels[latestVisit.outcome]}</Text>{latestVisit.follow_up&&s.balance>0?<Text style={styles.value}>Follow-up · {latestVisit.follow_up}</Text>:null}<Text style={styles.muted}>Promises do not change installment dates.</Text>{action('View visit history / add follow-up',onVisit)}</View>}
   <Text style={styles.section}>Utang records</Text>
   {!s.entries.length&&<Text style={styles.muted}>No utang recorded.</Text>}
   {s.entries.slice(0,debtLimit).map(d=><View key={d.id} style={styles.card}><Text style={styles.title}>{d.description}</Text><Text style={styles.value}>{peso(d.balance)}</Text><Text style={styles.muted}>{d.balance===0?'Fully paid':'Remaining'} · {peso(d.paid)} paid of {peso(d.total)}</Text><Text style={styles.muted}>Due now {peso(d.dueNow)}{d.nextDue?' · Next '+d.nextDue+' · '+peso(d.nextAmount):''}</Text>{d.items.slice(0,3).map((i,n)=><Text key={n} style={styles.body}>{i.quantity} × {i.name} · {peso(i.unit_price)} each</Text>)}{d.items.length>3&&<Text style={styles.muted}>View ledger for all {d.items.length} items.</Text>}{d.balance>0&&action('Record hulog for #'+d.id,()=>onPay(d.id),true)}<Pressable disabled={busy} accessibilityRole="button" onPress={()=>onDebt(d.id)} style={styles.linkRow}><Text style={styles.link}>View ledger and schedule</Text><Icon name="chevron" size={18}/></Pressable></View>)}

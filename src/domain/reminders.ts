@@ -1,14 +1,14 @@
 import {validDate} from './ledger';
 import {addDays} from './calendar';
 import {latestVisits,type Visit} from './visits';
-export type ReminderPreference={enabled:boolean;named:boolean;hour:number;minute:number};
-export const defaultReminder:ReminderPreference={enabled:false,named:false,hour:8,minute:0};
+export type ReminderPreference={enabled:boolean;named:boolean;hour:number;minute:number;scheduled?:boolean;overdue?:boolean;promises?:boolean;repeatUnpaid?:boolean};
+export const defaultReminder:ReminderPreference={enabled:false,named:false,hour:8,minute:0,scheduled:true,overdue:true,promises:true,repeatUnpaid:false};
 type Due={debtId:number;dueDate:string;balance:number};
 type Debt={id:number;customer_id:number;balance?:number};
 type Customer={id:number;name:string};
 export function validPreference(p:unknown):p is ReminderPreference{
  if(!p||typeof p!=='object')return false;const x=p as Partial<ReminderPreference>;
- return typeof x.enabled==='boolean'&&typeof x.named==='boolean'&&typeof x.hour==='number'&&Number.isInteger(x.hour)&&x.hour>=0&&x.hour<=23&&typeof x.minute==='number'&&Number.isInteger(x.minute)&&x.minute>=0&&x.minute<=59;
+ return typeof x.enabled==='boolean'&&typeof x.named==='boolean'&&typeof x.hour==='number'&&Number.isInteger(x.hour)&&x.hour>=0&&x.hour<=23&&typeof x.minute==='number'&&Number.isInteger(x.minute)&&x.minute>=0&&x.minute<=59&&[x.scheduled,x.overdue,x.promises,x.repeatUnpaid].every(v=>v===undefined||typeof v==='boolean');
 }
 export function reminderPlan(customers:Customer[],debts:Debt[],dues:Due[],day:string,p:ReminderPreference,visits:Visit[]=[]){
  validDate(day);if(!validPreference(p))throw new Error('Invalid reminder settings.');
@@ -20,12 +20,14 @@ export function reminderPlan(customers:Customer[],debts:Debt[],dues:Due[],day:st
   if(r.balance<=0||r.dueDate>end)continue;
   const id=owners.get(r.debtId);if(id===undefined||!names.has(id))continue;
   const date=r.dueDate<day?day:r.dueDate;
-  group(date).dues.add(id);
+  if(r.dueDate>=day?p.scheduled!==false:p.overdue!==false)group(date).dues.add(id);
+  if(p.repeatUnpaid){for(let offset=0;offset<=29;offset++){const next=addDays(date,offset);if(next>end)break;if(next>r.dueDate)group(next).dues.add(id);}}
  }
  const balances=new Map<number,number>();for(const debt of debts)balances.set(debt.customer_id,(balances.get(debt.customer_id)??0)+(debt.balance??0));
- for(const visit of latestVisits(visits).values()){if(!visit.follow_up||visit.follow_up>end||!names.has(visit.customer_id)||(balances.get(visit.customer_id)??0)<=0)continue;group(visit.follow_up<day?day:visit.follow_up).follow.add(visit.customer_id);}
+ if(p.promises!==false)for(const visit of latestVisits(visits).values()){if(!visit.follow_up||visit.follow_up>end||!names.has(visit.customer_id)||(balances.get(visit.customer_id)??0)<=0)continue;group(visit.follow_up<day?day:visit.follow_up).follow.add(visit.customer_id);}
  return [...days].sort(([a],[b])=>a.localeCompare(b)).map(([date,g])=>{const ids=new Set([...g.dues,...g.follow]);
   const count=ids.size;const list=[...ids].sort((a,b)=>a-b).slice(0,3).map(id=>Array.from((names.get(id)??'Customer').replace(/[\u0000-\u001f\u007f]/g,' ').trim()).slice(0,32).join('')||'Customer');
+  if(p.repeatUnpaid){const prefix=p.named?list.join(', ')+(count>3?' + '+(count-3)+' more':'')+' — ':'';return {date,count,title:'Review collections',body:prefix+'Check scheduled or unpaid hulog and follow-ups from the last ledger refresh. Open Utang Tracker for current balances.',followCount:g.follow.size,dueCount:g.dues.size};}
   const body=p.named?list.join(', ')+(count>3?' + '+(count-3)+' more':'')+' — tingbayad na karon. Review Collections.':count+' customer'+(count===1?' has':'s have')+' scheduled or overdue hulog. Open Collections to review.';
   if(g.follow.size){const summary=g.dues.size+' scheduled/overdue · '+g.follow.size+' follow-up'+(g.follow.size===1?'':'s');const prefix=p.named?list.join(', ')+(count>3?' + '+(count-3)+' more':'')+' — ':count+' customer'+(count===1?'':'s')+' — ';return {date,count,title:'Collection & follow-up reminder',body:prefix+summary+'. Open Collections or Follow-ups.',followCount:g.follow.size,dueCount:g.dues.size};}
   return {date,count,title:'Tingbayad na karon!',body,followCount:0,dueCount:g.dues.size};

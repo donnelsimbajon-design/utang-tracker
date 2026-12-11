@@ -95,3 +95,8 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] 7/30/90-day received amounts, matured installment counts, current due/overdue, installment history and next unpaid dates
 - [x] Tests for arrears, partial/early/late payments, corrections, multiple debts, out-of-range and empty activity
 - [ ] Current CI and Android populated-ledger visual review; Google authorization remains disabled until configured
+
+## Phase 22 — collection experience redesign
+- [x] Unified customer collection queue, filters, catch-up preview, payment method in private note, follow-up date shortcuts and individual reminder preferences in source
+- [x] Dashboard lifetime collections/customer count, customer list progress and next unpaid date, profile latest visit
+- [ ] Current CI, native populated-ledger testing, dark mode, print and recovery QA; no production readiness claim
