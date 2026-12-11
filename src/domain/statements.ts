@@ -17,7 +17,8 @@ export function customerStatement(customer:Customer,debts:Debt[],payments:Paymen
  const entries=records.map(d=>({...d,nextDue:next.get(d.id)?.date??null,nextAmount:next.get(d.id)?.amount??0,dueNow:dueByDebt.get(d.id)??0,items:ownItems.filter(i=>i.debt_id===d.id)}));
  const nextDate=entries.reduce<string|null>((date,d)=>d.nextDue&&(date===null||d.nextDue<date)?d.nextDue:date,null);
  const nextAmount=entries.filter(d=>nextDate!==null&&d.nextDue===nextDate).reduce((n,d)=>n+d.nextAmount,0);
- return {customer,day,entries,history,dueNow,nextDate,nextAmount,facts:paymentFacts(history,dues.filter(d=>ids.has(d.debtId)).map(d=>({...d,amount:d.amount??d.balance})),day),total:records.reduce((n,d)=>n+d.total,0),paid:records.reduce((n,d)=>n+d.paid,0),balance:records.reduce((n,d)=>n+d.balance,0),active:records.filter(d=>d.balance>0).length};
+ const insightDues=dues.filter(d=>ids.has(d.debtId)).map(d=>({debtId:d.debtId,dueDate:d.dueDate,amount:d.amount}));
+ return {customer,day,entries,history,insightDues,dueNow,nextDate,nextAmount,facts:paymentFacts(history,dues.filter(d=>ids.has(d.debtId)).map(d=>({...d,amount:d.amount??d.balance})),day),total:records.reduce((n,d)=>n+d.total,0),paid:records.reduce((n,d)=>n+d.paid,0),balance:records.reduce((n,d)=>n+d.balance,0),active:records.filter(d=>d.balance>0).length};
 }
 export type Statement=ReturnType<typeof customerStatement>;
 export function statementText(s:Statement){

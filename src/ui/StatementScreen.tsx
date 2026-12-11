@@ -6,6 +6,7 @@ import {statementHtml} from '../domain/statementDocument';
 import {sharePdf,printDocument,sharePng} from '../data/statementExport';
 import {peso} from '../domain/ledger';
 import {Avatar,Icon,Progress,Shortcut} from './Brand';
+import {PaymentInsights} from './PaymentInsights';
 import {useAppearance,useStyles,type Palette,space as sp,radius as r,touch} from './theme';
 type Props={statement:Statement;onDebt:(id:number)=>void;onPay:(id:number)=>void;onAdd:()=>void;onEdit:()=>void;onVisit:()=>void;onReceipt:(id:number)=>void;onBusy:(value:boolean)=>void};
 export function StatementScreen({statement:s,onDebt,onPay,onAdd,onEdit,onVisit,onReceipt,onBusy}:Props){
@@ -31,7 +32,7 @@ export function StatementScreen({statement:s,onDebt,onPay,onAdd,onEdit,onVisit,o
   {!s.entries.length&&<Text style={styles.muted}>No utang recorded.</Text>}
   {s.entries.slice(0,debtLimit).map(d=><View key={d.id} style={styles.card}><Text style={styles.title}>{d.description}</Text><Text style={styles.value}>{peso(d.balance)}</Text><Text style={styles.muted}>{d.balance===0?'Fully paid':'Remaining'} · {peso(d.paid)} paid of {peso(d.total)}</Text><Text style={styles.muted}>Due now {peso(d.dueNow)}{d.nextDue?' · Next '+d.nextDue+' · '+peso(d.nextAmount):''}</Text>{d.items.slice(0,3).map((i,n)=><Text key={n} style={styles.body}>{i.quantity} × {i.name} · {peso(i.unit_price)} each</Text>)}{d.items.length>3&&<Text style={styles.muted}>View ledger for all {d.items.length} items.</Text>}{d.balance>0&&action('Record hulog for #'+d.id,()=>onPay(d.id),true)}<Pressable disabled={busy} accessibilityRole="button" onPress={()=>onDebt(d.id)} style={styles.linkRow}><Text style={styles.link}>View ledger and schedule</Text><Icon name="chevron" size={18}/></Pressable></View>)}
   {debtLimit<s.entries.length&&action('Show more debts ('+(s.entries.length-debtLimit)+')',()=>setDebtLimit(x=>x+20))}
-  <View style={styles.card}><Text style={styles.title}>Payment activity</Text><Text style={styles.body}>Valid hulog · {s.facts.validHulogCount}</Text><Text style={styles.body}>Last hulog · {s.facts.lastHulog??'None recorded'}</Text><Text style={styles.body}>Unpaid overdue installments · {s.facts.overdueInstallments}</Text><Text style={styles.body}>Overdue amount · {peso(s.facts.overdueAmount)}</Text><Text style={styles.muted}>Current recorded facts only, not a customer rating.</Text></View>
+  <PaymentInsights statement={s}/>
   <Text style={styles.section}>Payment history</Text>
   {!s.history.length&&<Text style={styles.muted}>No payments recorded.</Text>}
   <View style={styles.card}>{s.history.slice(0,limit).map((p,i)=><React.Fragment key={p.id}>{i>0&&<View style={styles.rule}/>}<View style={styles.payment}><View style={{flex:1,gap:4}}><Text style={styles.body}>{p.paid_on} · #{p.id}</Text><Text style={styles.value}>{peso(p.amount)}</Text><Text style={styles.muted}>{p.kind==='down'?'Down payment':'Hulog'} · Debt #{p.debt_id}</Text>{p.reversed_on&&<Text style={styles.warning}>Corrected {p.reversed_on}</Text>}</View>{!p.reversed_on&&action('Receipt',()=>onReceipt(p.id))}</View></React.Fragment>)}</View>

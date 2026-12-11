@@ -29,7 +29,7 @@ export function sheetsReport(input:unknown,day:string,exportedAt:string):ReportT
  tab('Payments',['Payment ID','Debt ID','Date','Type','Amount (PHP)','Status'],b.payments.map(r=>[n(r,'id'),n(r,'debt_id'),s(r,'paid_on'),s(r,'kind'),php(n(r,'amount')),corrected.has(n(r,'id'))?'Corrected (excluded)':'Valid'])),
  tab('Corrections',['Correction ID','Payment ID','Correction date'],b.payment_reversals.map(r=>[n(r,'id'),n(r,'payment_id'),s(r,'reversed_on')])),
  tab('Visits',['Visit ID','Customer ID','Date','Outcome','Follow-up'],b.collection_visits.map(r=>[n(r,'id'),n(r,'customer_id'),s(r,'visited_on'),s(r,'outcome'),s(r,'follow_up')])),
- tab('Products',['Product ID','Name','Unit price (PHP)'],b.products.map(r=>[n(r,'id'),s(r,'name'),php(n(r,'unit_price'))])
+ tab('Products',['Product ID','Name','Unit price (PHP)'],b.products.map(r=>[n(r,'id'),s(r,'name'),php(n(r,'unit_price'))]))
  ];
 }
 // Explicit stringValue prevents formula interpretation, including names beginning with '='.

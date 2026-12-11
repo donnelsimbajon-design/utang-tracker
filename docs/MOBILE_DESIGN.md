@@ -37,3 +37,6 @@ Phase 17 emulator evidence: run 48787239959 installed and displayed welcome, tap
 
 ## Phase 18 customer records
 Compact search fixed above scroll list, status filters, single tap to profile; grouped balance summary, share/print, individual debt actions and payment history. PDF uses escaped HTML, complete history with correction labels, no contact/notes; bounded image capture of summary only. Native printer/sharing, long name and large-font output review pending. Avatar initials only until encrypted photo storage/recovery is verified. Expo SDK 55 recommended versions: expo-print ~55.0.19 and react-native-view-shot 4.0.3. See https://docs.expo.dev/versions/v55.0.0/sdk/print/ and https://docs.expo.dev/versions/v55.0.0/sdk/captureRef/.
+
+## Phase 21 payment insights
+Owner-only customer profile card with 7/30/90-day receipt bars (daily, 5-day, 15-day bins respectively), tap date/value and accessible text list, matured installment counts and current arrears. No customer score or shared insights. Dated FIFO replay is reconstructed from current valid receipts, not immutable historical snapshots. Today's unpaid installments are not missed until tomorrow. Down payments appear in money received, not schedule fulfillment. No new dependencies or migration. Small screen, enlarged text and filled-ledger native review pending.

@@ -89,3 +89,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Nine report tabs, explicit typed values, atomic replacement and readback comparison, last verified export status and disconnect source
 - [ ] Google Cloud owner setup, stable signing, live test account and real Android build/authorization QA
 - [ ] Modern Google authorization migration before production; paged large exports and optional scheduled sync
+
+## Phase 21 — payment insights
+- [x] Dated per-debt FIFO replay of currently valid regular receipts; down payments only in receipts chart
+- [x] 7/30/90-day received amounts, matured installment counts, current due/overdue, installment history and next unpaid dates
+- [x] Tests for arrears, partial/early/late payments, corrections, multiple debts, out-of-range and empty activity
+- [ ] Current CI and Android populated-ledger visual review; Google authorization remains disabled until configured
