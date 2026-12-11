@@ -12,3 +12,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: python3 tests/schema_test.py
+      - name: Expo dependency and configuration diagnostics
+        run: npx --yes expo-doctor
+        continue-on-error: true
+      - name: Validate Android UI test syntax
+        run: python3 -m py_compile tests/android_ledger_smoke.py
