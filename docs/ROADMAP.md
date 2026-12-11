@@ -83,3 +83,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Restore preview and exact transactional comparison
 - [ ] Native end-to-end external save/restore drill, stable signing
 - [ ] Google OAuth and direct Sheets/Drive integration; requires owner-configured Google Cloud project and signing certificate
+
+## Phase 20 — Google Sheets reporting pilot
+- [x] Dedicated opt-in Google Sheets screen, Android authorization adapter and private workbook provisioning source
+- [x] Nine report tabs, explicit typed values, atomic replacement and readback comparison, last verified export status and disconnect source
+- [ ] Google Cloud owner setup, stable signing, live test account and real Android build/authorization QA
+- [ ] Modern Google authorization migration before production; paged large exports and optional scheduled sync

@@ -29,7 +29,8 @@
     "@react-native-community/datetimepicker": "8.6.0",
     "expo-system-ui": "~55.0.22",
     "expo-print": "~55.0.19",
-    "react-native-view-shot": "4.0.3"
+    "react-native-view-shot": "4.0.3",
+    "@react-native-google-signin/google-signin": "16.1.5"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
