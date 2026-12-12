@@ -1,0 +1,167 @@
+"""Fictional-data Android UI test. Run only on a disposable QA emulator."""
+import os, re, subprocess, time, xml.etree.ElementTree as ET
+from pathlib import Path
+out=Path(os.environ["RUNNER_TEMP"])/"ledger-smoke"
+out.mkdir(exist_ok=True)
+package="com.donnelsimbajon.utangtracker.qa"
+def adb(*args):
+    return subprocess.check_output(["adb",*map(str,args)],timeout=30)
+def dump():
+    adb("shell","uiautomator","dump","/sdcard/utang-qa.xml")
+    return ET.fromstring(adb("shell","cat","/sdcard/utang-qa.xml"))
+def shot(name):
+    (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
+    (out/(name+".xml")).write_bytes(ET.tostring(dump(),encoding="utf-8"))
+def locate(root,label,editable=False):
+    nodes=[n for n in root.iter("node") if label.casefold() in (n.get("text","").casefold(),n.get("content-desc","").casefold()) and (not editable or n.get("class")=="android.widget.EditText")]
+    if not nodes:return None
+    return next((n for n in nodes if n.get("clickable")=="true"),nodes[0])
+def swipe(direction="down"):
+    size=adb("shell","wm","size").decode()
+    w,h=map(int,re.findall(r"(\d+)x(\d+)",size)[-1])
+    a,b=(.76,.29) if direction=="down" else (.29,.76)
+    adb("shell","input","swipe",w//2,int(h*a),w//2,int(h*b),450)
+    time.sleep(.4)
+def find(label,scroll=True,editable=False):
+    for direction,count in [("down",1),("up",5),("down",14)] if scroll else [("down",4)]:
+        for i in range(count):
+            node=locate(dump(),label,editable)
+            if node is not None:return node
+            if scroll:swipe(direction)
+            else:time.sleep(1)
+    shot("missing-"+re.sub(r"[^a-zA-Z0-9]","_",label)[:50])
+    raise AssertionError("Missing UI label: "+label)
+def tap(label,scroll=True,editable=False):
+    node=find(label,scroll,editable)
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
+    assert x2>x1 and y2>y1,label
+    adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
+    time.sleep(.7)
+def enter(label,value,clear=False):
+    tap(label,editable=True)
+    if clear:
+        adb("shell","input","keyevent","KEYCODE_MOVE_END")
+        adb("shell","input","keyevent",*(["KEYCODE_DEL"]*24))
+    adb("shell","input","text",value.replace(" ","%s"))
+    adb("shell","input","keyevent",4)
+    time.sleep(.5)
+def exists(label):
+    find(label,False)
+def money_seen(amount):
+    # Intl formatting may use a currency prefix or nonbreaking spaces.
+    for n in dump().iter("node"):
+        for v in (n.get("text",""),n.get("content-desc","")):
+            if amount in v:return True
+    return False
+from datetime import date, timedelta
+def has_text(value):
+    return any(value in (n.get("text",""),n.get("content-desc","")) for n in dump().iter("node"))
+def restart():
+    adb("shell","am","force-stop",package)
+    adb("shell","am","start","-W","-n",package+"/.MainActivity")
+    time.sleep(10)
+    exists("Business overview")
+def open_customer(name):
+    tap("Customers",False)
+    enter("Search customers",name,True)
+    node=next(n for n in dump().iter("node") if n.get("content-desc","").startswith(name+","))
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
+    adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
+    time.sleep(1)
+    find("Remaining balance")
+def expect(label):
+    find(label)
+    shot("assert-"+re.sub(r"[^a-zA-Z0-9]","_",label)[:65])
+# Establish existing baseline first, on this exact APK.
+subprocess.run(["python3","tests/android_ledger_smoke.py"],check=True)
+try:
+    adb("shell","svc","wifi","disable")
+    adb("shell","svc","data","disable")
+    restart()
+    today=date.fromisoformat(adb("shell","date","+%F").decode().strip())
+    start=(today-timedelta(days=2)).isoformat()
+    tap("Customers",False)
+    tap("+ Add customer")
+    enter("Customer name","QA Daily Customer")
+    tap("Save customer")
+    tap("OK",False)
+    open_customer("QA Daily Customer")
+    tap("Add utang")
+    enter("Description (optional)","QA Daily Item")
+    tap("Item")
+    enter("Item name","QA Rice")
+    enter("Unit price (PHP)","1000")
+    tap("Add item")
+    enter("Utang date",start,True)
+    tap("Daily")
+    enter("Payment per period (PHP)","100")
+    enter("First due date",start,True)
+    tap("Save utang")
+    tap("OK",False)
+    tap("Collections",False)
+    tap("Collection center · 2")
+    tap("Overdue")
+    enter("Search customers","QA Daily",True)
+    expect("QA Daily Customer")
+    expect("Overdue ₱200.00")
+    expect("Today ₱100.00")
+    tap("Record hulog")
+    enter("Amount received (PHP)","150",True)
+    expect("Applied to previous unpaid · ₱150.00")
+    expect("Applied to today · ₱0.00")
+    expect("Still due now · ₱150.00")
+    expect("Due tomorrow if no other payment is recorded · ₱250.00")
+    tap("Review payment")
+    exists("Confirm recorded hulog")
+    assert money_seen("850.00")
+    tap("Cancel",False)
+    # A cancelled confirmation must not create a payment.
+    tap("Back to ledger",False)
+    restart()
+    open_customer("QA Daily Customer")
+    assert money_seen("1,000.00"),"Cancelled payment changed balance"
+    tap("Record hulog")
+    enter("Amount received (PHP)","150",True)
+    tap("Review payment")
+    tap("Save payment",False)
+    exists("Digital resibo")
+    assert money_seen("850.00")
+    shot("daily-catchup-receipt")
+    restart()
+    open_customer("QA Daily Customer")
+    assert money_seen("850.00"),"Catch-up did not persist"
+    # Promise for today, without changing any money or installment date.
+    tap("Record collection visit")
+    tap("Promised to pay")
+    enter("Promised payment date",today.isoformat(),True)
+    tap("Save visit")
+    expect("Visit history")
+    restart()
+    open_customer("QA Daily Customer")
+    assert money_seen("850.00"),"Visit changed balance"
+    expect("Follow-up · "+today.isoformat())
+    tap("Back to ledger",False)
+    tap("Collections",False)
+    tap("Collection center · 2")
+    tap("Promised today")
+    expect("QA Daily Customer")
+    expect("Today ₱100.00")
+    expect("Overdue ₱50.00")
+    shot("promise-queue")
+    # System dark mode and increased font scale on the same device; inspect actual captures.
+    adb("shell","cmd","uimode","night","yes")
+    adb("shell","settings","put","system","font_scale","1.3")
+    restart()
+    shot("dark-large-home")
+    open_customer("QA Daily Customer")
+    assert money_seen("850.00")
+    shot("dark-large-profile")
+    print("Extended native acceptance passed: daily item, catch-up, cancellation, persisted receipt, promised-date queue, dark/large-text navigation.")
+finally:
+    try:
+        shot("extended-last-screen")
+    finally:
+        adb("shell","cmd","uimode","night","no")
+        adb("shell","settings","put","system","font_scale","1.0")
+        adb("shell","svc","wifi","enable")
+        adb("shell","svc","data","enable")
