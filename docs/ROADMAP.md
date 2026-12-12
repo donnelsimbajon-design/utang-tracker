@@ -116,3 +116,8 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Written user acceptance and independent recovery checklist
 - [ ] Latest CI, APK publication, emulator screenshots, physical-device acceptance and independent backup restore
 - [ ] Stable owner-controlled signing and Google OAuth configuration before production
+
+### Phase 24 release candidate — native test repair
+- [x] Run 48837130411 built signed 0.24.0 APK and installed/launched on Android 16. Welcome, dashboard, relaunch, offline customer creation and debt creation reached payment confirmation. Captured confirmation shows PHP150 received and PHP850 remaining on PHP1000 debt.
+- [x] Diagnose UI test failure from actual XML: Android native dialog renders SAVE PAYMENT uppercase; test required exact mixed-case. Make selector case-insensitive and retain clickability preference. Capture confirmation before commit; check persisted receipt and partial queue afterward.
+- [ ] Rerun full native gate; no public release until all checks pass. Physical-device and recovery gates remain open.

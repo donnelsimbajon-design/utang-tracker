@@ -13,7 +13,7 @@ def shot(name):
     (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
     (out/(name+".xml")).write_bytes(ET.tostring(dump(),encoding="utf-8"))
 def locate(root,label,editable=False):
-    nodes=[n for n in root.iter("node") if label in (n.get("text"),n.get("content-desc")) and (not editable or n.get("class")=="android.widget.EditText")]
+    nodes=[n for n in root.iter("node") if label.casefold() in (n.get("text","").casefold(),n.get("content-desc","").casefold()) and (not editable or n.get("class")=="android.widget.EditText")]
     if not nodes:return None
     return next((n for n in nodes if n.get("clickable")=="true"),nodes[0])
 def swipe(direction="down"):
@@ -70,6 +70,9 @@ try:
     tap("Record hulog")
     enter("Amount received (PHP)","150",True)
     tap("Review payment")
+    exists("Confirm recorded hulog")
+    assert money_seen("850.00"),"Confirmation preview incorrect"
+    shot("payment-confirmation")
     tap("Save payment",False)
     exists("Digital resibo")
     assert money_seen("850.00"),"Expected remaining balance 850.00"
@@ -89,6 +92,7 @@ try:
     x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
     adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
     time.sleep(1)
+    find("Remaining balance")
     assert money_seen("850.00"),"Customer profile balance differs from receipt"
     shot("customer-profile")
     tap("Back to ledger",False)
@@ -96,6 +100,7 @@ try:
     tap("Collection center · 1")
     tap("Partially paid")
     find("QA Sample Customer")
+    find("Due now")
     assert money_seen("850.00"),"Partial-payment queue balance differs"
     shot("partial-collection-queue")
     print("Offline native smoke: customer, debt, partial payment, receipt, restart, search, profile and partial queue passed.")
