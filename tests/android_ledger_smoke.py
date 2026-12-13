@@ -91,7 +91,8 @@ try:
         tap("Back to ledger",False)
     else:
         package_info=adb("shell","dumpsys","package",package).decode()
-        assert not re.search(r"\bversionCode=30\b",package_info),"Schema 9 did not recover the unacknowledged receipt"
+        version_match=re.search(r"\bversionCode=(\d+)\b",package_info)
+        assert version_match and int(version_match.group(1))<30,"Schema 9 did not recover the unacknowledged receipt"
     exists("Business overview")
     assert money_seen("850.00"),"Balance did not persist after restart"
     shot("offline-reopened")

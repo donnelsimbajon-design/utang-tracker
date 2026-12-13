@@ -1,33 +1,23 @@
-name: Phase 28 — independent encrypted recovery
+name: Independent encrypted recovery release gate
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/qa-recovery.yml'
-      - 'recovery/**'
+  workflow_call:
 permissions:
   contents: read
-concurrency:
-  group: qa-recovery-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
   source:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 65
     env:
       ANDROID_AVD_HOME: /tmp/utang-android-avd
       ANDROID_USER_HOME: /tmp/utang-android-user
     steps:
       - uses: actions/checkout@v4
-      - name: Download and verify published v0.26.0
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p qa-output
-          gh release download qa-phase26-49118741546-1 --repo "$GITHUB_REPOSITORY" --pattern utang-tracker-QA.apk --dir qa-output
-          echo '6be853bbd9878cef4f9d08112d72b8ed9a6a4cbae3e26a66155903e1f2efa755  qa-output/utang-tracker-QA.apk' | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          name: utang-tracker-android-qa
+          path: qa-output
+      - name: Verify candidate APK checksum
+        run: cd qa-output && sha256sum -c SHA256SUMS
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -94,20 +84,18 @@ jobs:
   receiver:
     needs: source
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 65
     env:
       ANDROID_AVD_HOME: /tmp/utang-android-avd
       ANDROID_USER_HOME: /tmp/utang-android-user
     steps:
       - uses: actions/checkout@v4
-      - name: Download and verify published v0.26.0
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p qa-output
-          gh release download qa-phase26-49118741546-1 --repo "$GITHUB_REPOSITORY" --pattern utang-tracker-QA.apk --dir qa-output
-          echo '6be853bbd9878cef4f9d08112d72b8ed9a6a4cbae3e26a66155903e1f2efa755  qa-output/utang-tracker-QA.apk' | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          name: utang-tracker-android-qa
+          path: qa-output
+      - name: Verify candidate APK checksum
+        run: cd qa-output && sha256sum -c SHA256SUMS
       - uses: actions/download-artifact@v4
         with:
           name: fictional-encrypted-recovery

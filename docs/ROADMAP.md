@@ -164,3 +164,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Inspect upgrade run 49137902965 artifact 16686109101: after actual 0.24.0 to 0.26.0 replacement, dashboard showed Total outstanding PHP850, collected PHP150, customer count 1, welcome state retained. Failure was test selecting non-clickable dashboard Customers text instead of clickable bottom tab. Correct selector and assert outstanding accessibility label.
 - [x] Correct recovery script to wait for the actual post-share notice and allow slow password derivation during verification. These are test repairs, not evidence of a successful recovery.
 - [ ] Latest 0.30.0 APK native receipt restart, schema 8 to 9 APK upgrade, recovery on separate installation, physical phone and owner signing. Google authorization remains disabled by default. Do not certify production.
+
+## Phase 32 — backup interoperability release blocker
+- [x] Full published 0.24.0→0.26.0 native in-place upgrade passed (49138947550), original fictional customer, PHP850 balance, welcome state.
+- [x] Actual recovery diagnostic 16687302271 shows the export's own authenticated-decryption check failed, not just a chooser delay. Inspect Expo SDK 55 Android source: native fromCombined takes ByteArray; JS wrapper leaves base64 strings unchanged. Pass explicitly decoded bytes and fixed 12-byte nonce/16-byte tag; maintain original envelope and 600000 PBKDF2 rounds, self-check and authentication.
+- [x] Add encoding/interoperability tests and make separate-emulator recovery a required gate before publishing new QA APKs. Test exact built bytes, not old pinned faulty APK.
+- [ ] Verify new native round trip, recovery, 0.26→0.32 upgrade and physical device; owner signing and Google authorization pending. Do not use real records yet.

@@ -48,6 +48,10 @@ def share_export():
     deadline=time.monotonic()+600
     while time.monotonic()<deadline:
         activity=adb("shell","dumpsys","activity","activities").decode()
+        root=dump()
+        if any(visible(n) and 'Wrong passphrase or damaged backup file.' in n.get('text','') for n in root.iter('node')):
+            shot('backup-self-check-failed')
+            raise AssertionError('New encrypted backup failed its own authenticated decryption; no export permitted.')
         if re.search(r"(?:mResumedActivity|topResumedActivity).*?(?:ChooserActivity|IntentResolver)",activity,re.I):break
         time.sleep(2)
     else:
