@@ -65,7 +65,7 @@ jobs:
           : "${QA_KEY_ALIAS:?Missing key alias}"
           : "${QA_KEY_PASSWORD:?Missing key password}"
           : "${QA_CERT_SHA256:?Missing expected public certificate SHA-256}"
-          expected="$(printf '%s' "$QA_CERT_SHA256" | tr -d ':' | tr 'A-F' 'a-f')"
+          expected="$(printf '%s' "$QA_CERT_SHA256" | tr -d ':' | tr 'A-F' 'a-f' | sort -u)"
           [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
           ks="$(mktemp "$RUNNER_TEMP/utang-qa-XXXXXX.jks")"
           trap 'rm -f "$ks"' EXIT
@@ -78,9 +78,9 @@ jobs:
           for name in baseline candidate; do
             "$signer" sign --ks "$ks" --ks-key-alias "$QA_KEY_ALIAS" --ks-pass env:QA_STORE_PASSWORD --key-pass env:QA_KEY_PASSWORD --v4-signing-enabled false --out "signed/$name.apk" "inputs/$name.apk"
             "$signer" verify --verbose --print-certs "signed/$name.apk" > "signed/$name-certificate.txt"
-            actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "signed/$name-certificate.txt" | tr 'A-F' 'a-f')"
+            actual="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "signed/$name-certificate.txt" | tr 'A-F' 'a-f' | sort -u)"
             test "$actual" = "$expected"
-            test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "signed/$name-certificate.txt")" = 1
+            test "$(grep -c '^Number of signers: 1 "signed/$name-certificate.txt")" = 1
             "$(dirname "$signer")/zipalign" -c -P 16 -v 4 "signed/$name.apk" > /dev/null
           done
           cp inputs/SOURCE-SHA256SUMS signed/
@@ -127,8 +127,134 @@ jobs:
             grep -Fq "package: name='com.donnelsimbajon.utangtracker.qa'" "$RUNNER_TEMP/upgrade-evidence/$name-manifest.txt"
             test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$RUNNER_TEMP/upgrade-evidence/$name-cert.txt")" = 1
           done
-          old="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/upgrade-evidence/baseline-cert.txt")"
-          new="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/upgrade-evidence/candidate-cert.txt")"
+          old="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/baseline-cert.txt")"
+          new="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/candidate-cert.txt")"
+          [[ "$old" =~ ^[a-fA-F0-9]{64}$ ]]
+          [[ "$new" =~ ^[a-fA-F0-9]{64}$ ]]
+          if [ "$old" != "$new" ]; then echo 'Signing certificates differ. In-place upgrade refused. Never uninstall a ledger to bypass this.' >&2; exit 1; fi
+          grep -Fq "versionCode='24'" "$RUNNER_TEMP/upgrade-evidence/baseline-manifest.txt"
+          grep -Fq "versionCode='26'" "$RUNNER_TEMP/upgrade-evidence/candidate-manifest.txt"
+          cp inputs/*SHA256SUMS "$RUNNER_TEMP/upgrade-evidence/"
+      - name: Install emulator
+        run: |
+          set -euo pipefail
+          sdkmanager_bin="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
+          "$sdkmanager_bin" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          "$(dirname "$sdkmanager_bin")/avdmanager" create avd --force --name utang-upgrade --path "$ANDROID_AVD_HOME/utang-upgrade.avd" --package "system-images;android-36;google_apis;x86_64" <<< no
+          test -f "$ANDROID_AVD_HOME/utang-upgrade.ini"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Create offline records on baseline and upgrade without uninstall
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd utang-upgrade -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/upgrade-evidence/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+          git show 362b646b98504b54807216babe2503dcfd1b8227:tests/android_ledger_smoke.py > "$RUNNER_TEMP/baseline-smoke.py"
+          python3 qa/upgrade_android.py "$RUNNER_TEMP/baseline-smoke.py"
+      - name: Retain redacted fictional-data evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase27-upgrade-evidence
+          path: |
+            ${{ runner.temp }}/upgrade-evidence/
+            ${{ runner.temp }}/ledger-smoke/
+          retention-days: 7
+          if-no-files-found: ignore
+ "signed/$name-certificate.txt")" = 1
+            "$(dirname "$signer")/zipalign" -c -P 16 -v 4 "signed/$name.apk" > /dev/null
+          done
+          cp inputs/SOURCE-SHA256SUMS signed/
+          (cd signed && sha256sum baseline.apk candidate.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owner-qa-signed-inputs
+          path: signed/
+          if-no-files-found: error
+          retention-days: 3
+  upgrade-smoke:
+    needs: [prepare, owner-sign]
+    if: always() && needs.prepare.result == 'success' && (needs.owner-sign.result == 'success' || (needs.owner-sign.result == 'skipped' && !inputs.owner_pilot))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      ANDROID_AVD_HOME: /tmp/utang-upgrade-avd
+      ANDROID_USER_HOME: /tmp/utang-upgrade-user
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.owner_pilot && 'owner-qa-signed-inputs' || 'published-qa-inputs' }}
+          path: inputs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Verify same package, higher version and signing identity
+        run: |
+          set -euo pipefail
+          (cd inputs && sha256sum -c SHA256SUMS)
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          mkdir -p "$RUNNER_TEMP/upgrade-evidence"
+          for name in baseline candidate; do
+            "$signer" verify --verbose --print-certs "inputs/$name.apk" > "$RUNNER_TEMP/upgrade-evidence/$name-cert.txt"
+            "$(dirname "$signer")/aapt" dump badging "inputs/$name.apk" > "$RUNNER_TEMP/upgrade-evidence/$name-manifest.txt"
+            grep -Fq "package: name='com.donnelsimbajon.utangtracker.qa'" "$RUNNER_TEMP/upgrade-evidence/$name-manifest.txt"
+            test "$(grep -c '^Number of signers: 1 "$RUNNER_TEMP/upgrade-evidence/$name-cert.txt")" = 1
+          done
+          old="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/baseline-cert.txt")"
+          new="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/candidate-cert.txt")"
+          test -n "$old"
+          if [ "$old" != "$new" ]; then echo 'Signing certificates differ. In-place upgrade refused. Never uninstall a ledger to bypass this.' >&2; exit 1; fi
+          grep -Fq "versionCode='24'" "$RUNNER_TEMP/upgrade-evidence/baseline-manifest.txt"
+          grep -Fq "versionCode='26'" "$RUNNER_TEMP/upgrade-evidence/candidate-manifest.txt"
+          cp inputs/*SHA256SUMS "$RUNNER_TEMP/upgrade-evidence/"
+      - name: Install emulator
+        run: |
+          set -euo pipefail
+          sdkmanager_bin="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
+          "$sdkmanager_bin" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          "$(dirname "$sdkmanager_bin")/avdmanager" create avd --force --name utang-upgrade --path "$ANDROID_AVD_HOME/utang-upgrade.avd" --package "system-images;android-36;google_apis;x86_64" <<< no
+          test -f "$ANDROID_AVD_HOME/utang-upgrade.ini"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Create offline records on baseline and upgrade without uninstall
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd utang-upgrade -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/upgrade-evidence/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+          git show 362b646b98504b54807216babe2503dcfd1b8227:tests/android_ledger_smoke.py > "$RUNNER_TEMP/baseline-smoke.py"
+          python3 qa/upgrade_android.py "$RUNNER_TEMP/baseline-smoke.py"
+      - name: Retain redacted fictional-data evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase27-upgrade-evidence
+          path: |
+            ${{ runner.temp }}/upgrade-evidence/
+            ${{ runner.temp }}/ledger-smoke/
+          retention-days: 7
+          if-no-files-found: ignore
+ "$RUNNER_TEMP/upgrade-evidence/$name-cert.txt")" = 1
+          done
+          old="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/baseline-cert.txt")"
+          new="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/candidate-cert.txt")"
           test -n "$old"
           if [ "$old" != "$new" ]; then echo 'Signing certificates differ. In-place upgrade refused. Never uninstall a ledger to bypass this.' >&2; exit 1; fi
           grep -Fq "versionCode='24'" "$RUNNER_TEMP/upgrade-evidence/baseline-manifest.txt"

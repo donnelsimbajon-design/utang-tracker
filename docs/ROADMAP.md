@@ -141,3 +141,8 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Pinned published APK upgrade rehearsal and separate owner-key signing pilot source (no automatic production publication).
 - [ ] Actual no-secret upgrade smoke results; owner protected environment and key setup; owner-key pilot run.
 - [ ] Physical-device update and independent encrypted recovery; production signing, repeatable dependency lock and configured Google integration.
+
+## Phase 28 — independent encrypted recovery rehearsal
+- [x] Diagnose Phase 27 preflight failure: new apksigner emits V2 Signer: certificate SHA-256 digest; old selector missed it. Support both output formats and require a single signer and matching fingerprint.
+- [x] Separate CI source/receiver emulators on exact published v0.26.0, fictional ledger only. Native encryption/share, external file reselect, tamper/wrong password rejection, restore preview, canonical comparison after restart and nonempty restore guard in test source.
+- [ ] Run results and actual system picker/share behavior, physical second-device restore, owner signing, live Google configuration.
