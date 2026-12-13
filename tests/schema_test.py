@@ -13,6 +13,7 @@ class SchemaTest(unittest.TestCase):
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[9])
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[11])
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[13])
+        self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[15])
         self.db.execute("INSERT INTO customers(id,name,contact,created_at) VALUES(1,'Sample','', '2026-12-08')")
         self.db.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','Example',100000,'2026-12-08')")
     def pay(self, amount, kind='regular'):
@@ -29,7 +30,7 @@ class SchemaTest(unittest.TestCase):
         self.pay(20000,'down')
         with self.assertRaises(sqlite3.IntegrityError): self.pay(20000,'down')
     def test_schema_version(self):
-        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],8)
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],9)
     def test_reversal_preserves_history_and_reopens_balance(self):
         self.pay(20000,'down'); self.pay(80000)
         self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(2,'Wrong entry','2026-12-09','2026-12-09')")
@@ -83,6 +84,39 @@ class SchemaTest(unittest.TestCase):
         self.db.execute("UPDATE products SET unit_price=200000")
         self.assertEqual(self.db.execute('SELECT total FROM debts').fetchone()[0],100000)
         with self.assertRaises(sqlite3.IntegrityError): self.db.execute("UPDATE products SET unit_price=0")
+    def test_payment_intent_atomicity_and_distinct_receipts(self):
+        self.db.commit()
+        token='11111111-1111-4111-8111-111111111111'
+        with self.db:
+            self.pay(15000)
+            self.db.execute("INSERT INTO payment_intents(token,payment_id) VALUES(?,1)",(token,))
+        self.assertEqual(self.db.execute('SELECT balance FROM debt_balances').fetchone()[0],85000)
+        # A second unacknowledged intent causes the whole transaction to roll back.
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.db:
+                self.pay(15000)
+                self.db.execute("INSERT INTO payment_intents(token,payment_id) VALUES('22222222-2222-4222-8222-222222222222',2)")
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM payments').fetchone()[0],1)
+        self.db.execute('UPDATE payment_intents SET acknowledged=1 WHERE payment_id=1')
+        self.db.commit()
+        with self.db:
+            self.pay(15000)
+            self.db.execute("INSERT INTO payment_intents(token,payment_id) VALUES('22222222-2222-4222-8222-222222222222',2)")
+        self.assertEqual(self.db.execute('SELECT balance FROM debt_balances').fetchone()[0],70000)
+        self.assertEqual(self.db.execute('SELECT payment_id FROM payment_intents WHERE token=?',(token,)).fetchone()[0],1)
+    def test_migration9_preserves_existing_payments(self):
+        old=sqlite3.connect(':memory:')
+        try:
+            old.execute('PRAGMA foreign_keys=ON')
+            scripts=(pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')
+            for i in range(1,15,2):old.executescript(scripts[i])
+            old.execute("INSERT INTO customers(id,name,created_at) VALUES(1,'QA','2026-12-08')")
+            old.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','QA',100000,'2026-12-08')")
+            old.execute("INSERT INTO payments(debt_id,amount,paid_on,kind,created_at) VALUES(1,15000,'2026-12-08','regular','2026-12-08')")
+            old.executescript(scripts[15])
+            self.assertEqual(old.execute('SELECT balance FROM debt_balances').fetchone()[0],85000)
+            self.assertEqual(old.execute('SELECT COUNT(*) FROM payment_intents').fetchone()[0],0)
+        finally:old.close()
     def tearDown(self): self.db.close()
 
 if __name__=='__main__': unittest.main(verbosity=2)

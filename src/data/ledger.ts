@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import {openEncryptedLedger,legacyLedgerRetained} from './encryptedDatabase';
 import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, validateOrigination, type Frequency, type Item, type Installment} from '../domain/ledger';
-import {schema,migration3,migration4,migration5,migration6,migration7,migration8} from './schema';
+import {schema,migration3,migration4,migration5,migration6,migration7,migration8,migration9} from './schema';
 import {validateVisit,type Visit,type Outcome} from '../domain/visits';
 import {productFields,parseCustomerBatch,type Product} from '../domain/catalog';
 import {overviewSql,paymentPageSql} from './queries';
@@ -13,7 +13,7 @@ export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
 type Due = {debt_id:number;due_date:string;amount:number};
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
-async function initializeSchema(d:SQLite.SQLiteDatabase){await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version');if ((version?.user_version??0)>8)throw new Error('Database belongs to a newer app version.');const v=version?.user_version??0;if(v<8)await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);if(v<6)await d.execAsync(migration6);if(v<7)await d.execAsync(migration7);await d.execAsync(migration8);});}
+async function initializeSchema(d:SQLite.SQLiteDatabase){await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version');if ((version?.user_version??0)>9)throw new Error('Database belongs to a newer app version.');const v=version?.user_version??0;if(v<9)await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);if(v<6)await d.execAsync(migration6);if(v<7)await d.execAsync(migration7);if(v<8)await d.execAsync(migration8);await d.execAsync(migration9);});}
 function db(){return opening??=openEncryptedLedger(initializeSchema,copyLegacy).catch(e=>{opening=undefined;throw e;});}
 // All access to the shared connection is serialized, including reads.
 let tail:Promise<unknown>=Promise.resolve();
@@ -48,17 +48,24 @@ export const addDebt=(v:NewDebt)=>serial(async d=>{
     if(v.down)await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,created_at) VALUES(?,?,?,?,?)',id,v.down,date,'down',new Date().toISOString());
   });
 });
-export const recordPayment=(id:number,amount:number,date:string,note:string)=>serial(async d=>{
+export const recordPayment=(id:number,amount:number,date:string,note:string,token:string)=>serial(async d=>{
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(token))throw new Error('Invalid payment confirmation. Review again.');
   const cleanNote=boundedText(note,'Payment note',textLimits.storedNote);
-  assertMoney(amount);validDate(date);if(!amount||date>today())throw new Error('Enter a positive payment and a date no later than today.');
+  assertMoney(amount);validDate(date);if(!amount)throw new Error('Enter a positive payment.');
   let paymentId=0;
   await d.withTransactionAsync(async()=>{
+    const prior=await d.getFirstAsync<{id:number;debt_id:number;amount:number;paid_on:string;note:string}>('SELECT p.id,p.debt_id,p.amount,p.paid_on,p.note FROM payment_intents i JOIN payments p ON p.id=i.payment_id WHERE i.token=?',token);
+    if(prior){if(prior.debt_id!==id||prior.amount!==amount||prior.paid_on!==date||prior.note!==cleanNote)throw new Error('Payment confirmation does not match the saved receipt.');paymentId=prior.id;return;}
+    if(await d.getFirstAsync('SELECT payment_id FROM payment_intents WHERE acknowledged=0'))throw new Error('A payment was already saved. Review its receipt before recording another hulog.');
+    if(date>today())throw new Error('Payment date cannot be in the future.');
     const debt=await d.getFirstAsync<Debt>('SELECT * FROM debt_balances WHERE id=?',id);
     if(!debt||amount>debt.balance||date<debt.created_on)throw new Error('Invalid payment date or amount exceeds remaining balance.');
     const result=await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',cleanNote,new Date().toISOString());paymentId=result.lastInsertRowId;
+    await d.runAsync('INSERT INTO payment_intents(token,payment_id) VALUES(?,?)',token,paymentId);
   });
   return paymentId;
 });
+export const acknowledgePayment=(id:number)=>serial(async d=>{await d.runAsync('UPDATE payment_intents SET acknowledged=1 WHERE payment_id=? AND acknowledged=0',id);});
 export const reversePayment=(paymentId:number,reason:string)=>serial(async d=>{
  const clean=reason.trim();if(!clean||clean.length>500)throw new Error('Enter a correction reason (1–500 characters).');
  await d.withTransactionAsync(async()=>{
@@ -104,7 +111,8 @@ export const snapshot=()=>serial(async d=>{
   if(!overview)throw new Error('Could not read dashboard totals.');
   const visits=await d.getAllAsync<Visit>('SELECT v.* FROM collection_visits v WHERE v.id=(SELECT x.id FROM collection_visits x WHERE x.customer_id=v.customer_id ORDER BY x.visited_on DESC,x.id DESC LIMIT 1)');
   const products=await d.getAllAsync<Product>('SELECT * FROM products ORDER BY name COLLATE NOCASE,id');
-  return {customers,debts,payments,collections,items,overview,visits,products,legacyRetained:legacyLedgerRetained()};
+  const unacknowledged=await d.getFirstAsync<{payment_id:number}>('SELECT payment_id FROM payment_intents WHERE acknowledged=0');
+  return {customers,debts,payments,collections,items,overview,visits,products,pendingReceiptId:unacknowledged?.payment_id??null,legacyRetained:legacyLedgerRetained()};
 });
 export type Snapshot=Awaited<ReturnType<typeof snapshot>>;
 

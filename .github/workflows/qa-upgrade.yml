@@ -155,6 +155,16 @@ jobs:
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
           adb shell input keyevent 82
           git show 362b646b98504b54807216babe2503dcfd1b8227:tests/android_ledger_smoke.py > "$RUNNER_TEMP/baseline-smoke.py"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"baseline-smoke.py"
+          s=p.read_text()
+          before="nodes=[n for n in root.iter(\"node\") if "
+          assert before in s
+          s=s.replace(before,before+"visible(n) and ",1)
+          s=s.replace("def locate(root,label,editable=False):","def visible(n):\n    b=list(map(int,re.findall(r'\\d+',n.get('bounds',''))))\n    return len(b)==4 and b[2]>b[0] and b[3]>b[1]\ndef locate(root,label,editable=False):")
+          p.write_text(s)
+          PY
           python3 qa/upgrade_android.py "$RUNNER_TEMP/baseline-smoke.py"
       - name: Retain redacted fictional-data evidence
         if: always()

@@ -152,3 +152,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Correct stale published APK acceptance target; upgrade test reached new dashboard with persisted PHP850 but customer row lookup failed, add explicit search.
 - [ ] Native recovery source failed to detect share chooser in run 49123531939; receiver skipped. Inspect evidence and fix independently. No recovery success claim.
 - [ ] Live OAuth setup, modern authorization migration, protected owner signing, native pilot and independent recovery remain mandatory.
+
+## Phase 30 — durable receipt identity, recovery test repair
+- [x] Minimal schema 9 adds local receipt-delivery journal only; immutable money rows and backup v4 remain unchanged. Same confirmation token returns same saved payment; a different payment cannot be recorded before the prior receipt is reviewed. Startup resumes an unacknowledged receipt. Atomic payment + journal write, explicit acknowledgment on Back. Existing schema 8 records migrate additively.
+- [x] Tests for rollback, same amount distinct new confirmations and schema 8 upgrade; native tests still required. Journal is local operational metadata, intentionally excluded from backup; restored payments retain original IDs/history, but unresolved confirmations cannot be resumed across restore. No across-device exactly-once claim.
+- [x] Phase 29 quality/native QA passed, published v0.26.0 build 49133656937. Upgrade rehearsal failed on legacy offscreen Save utang selector; add visible-node filtering. Recovery source evidence showed busy disabled controls after 120s, not proof of encryption failure; extend wait for native chooser.
+- [ ] CI and native tests, independent backup restore, stable key and owner Google setup; historical as-of policy and global export capacity still pending.

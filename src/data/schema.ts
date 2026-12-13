@@ -77,3 +77,10 @@ CREATE TABLE products(id INTEGER PRIMARY KEY,name TEXT NOT NULL CHECK(length(tri
 CREATE INDEX product_name ON products(name COLLATE NOCASE,id);
 PRAGMA user_version=8;
 `;
+
+// Local receipt delivery journal; financial rows remain immutable and backup v4 unchanged.
+export const migration9 = `
+CREATE TABLE payment_intents(token TEXT PRIMARY KEY NOT NULL CHECK(length(token)=36),payment_id INTEGER NOT NULL UNIQUE REFERENCES payments(id),acknowledged INTEGER NOT NULL DEFAULT 0 CHECK(acknowledged IN (0,1)));
+CREATE UNIQUE INDEX one_unacknowledged_payment ON payment_intents(acknowledged) WHERE acknowledged=0;
+PRAGMA user_version=9;
+`;

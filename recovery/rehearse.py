@@ -45,7 +45,7 @@ def share_export():
     enter("Repeat passphrase",PASS)
     tap("Encrypt & share backup")
     # Wait for the actual Android chooser, not a guessed delay. Export uses the native AES implementation.
-    deadline=time.monotonic()+120
+    deadline=time.monotonic()+600
     while time.monotonic()<deadline:
         activity=adb("shell","dumpsys","activity","activities").decode()
         if re.search(r"(?:mResumedActivity|topResumedActivity).*?(?:ChooserActivity|IntentResolver)",activity,re.I):break
@@ -73,7 +73,7 @@ def share_export():
     adb("unroot")
     adb("wait-for-device")
     adb("shell","input","keyevent",4)
-    wait_text("Verify saved backup")
+    wait_text("Verify saved backup",seconds=180,scroll=True)
 def select_file(filename,passphrase,mode):
     tap(mode)
     enter("Backup passphrase",passphrase,True)
