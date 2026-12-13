@@ -131,6 +131,7 @@ try:
     exists("Digital resibo")
     assert money_seen("850.00")
     shot("daily-catchup-receipt")
+    tap("Back to ledger",False)
     restart()
     open_customer("QA Daily Customer")
     assert money_seen("850.00"),"Catch-up did not persist"

@@ -84,6 +84,14 @@ try:
     adb("shell","am","force-stop",package)
     adb("shell","am","start","-W","-n",package+"/.MainActivity")
     time.sleep(10)
+    # Schema 9 reopens a committed but unacknowledged receipt. Older published QA builds go directly home.
+    if locate(dump(),"Digital resibo") is not None:
+        assert money_seen("850.00"),"Recovered receipt has wrong remaining balance"
+        shot("recovered-unacknowledged-receipt")
+        tap("Back to ledger",False)
+    else:
+        package_info=adb("shell","dumpsys","package",package).decode()
+        assert not re.search(r"\bversionCode=30\b",package_info),"Schema 9 did not recover the unacknowledged receipt"
     exists("Business overview")
     assert money_seen("850.00"),"Balance did not persist after restart"
     shot("offline-reopened")
