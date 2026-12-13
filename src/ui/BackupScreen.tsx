@@ -8,6 +8,7 @@ import {encryptBackup,decryptBackup} from '../data/backupCrypto';
 import {fingerprint,readStamp,saveStamp} from '../data/backupVerification';
 import {backupState,backupSummary,type BackupStamp} from '../domain/backupStatus';
 import {MAX_BACKUP_BYTES,type Backup} from '../domain/backup';
+import {capacityState,utf8Length,MAX_BACKUP_ROWS,MAX_PLAINTEXT_BYTES} from '../domain/backupLimits';
 import {peso} from '../domain/ledger';
 import {Icon} from './Brand';
 import {GoogleSheetsCard} from './GoogleSheetsCard';
@@ -18,16 +19,18 @@ export function BackupScreen({empty,onBusy,onRestored}:{empty:boolean;onBusy:(v:
  const [googleBusy,setGoogleBusy]=useState(false);
  const [stamp,setStamp]=useState<BackupStamp|null>(null),[current,setCurrent]=useState<string|null>(null),[notice,setNotice]=useState(''),[preview,setPreview]=useState<Backup|null>(null);
  const lock=useRef(false);
- useEffect(()=>{let alive=true;void Promise.all([readStamp(),exportLedger()]).then(([saved,ledger])=>{if(alive){setStamp(saved);setCurrent(fingerprint(ledger));}}).catch(()=>{if(alive)setNotice('Could not check the backup status. You can still verify a saved file.');});return()=>{alive=false;};},[]);
+ const [capacity,setCapacity]=useState<ReturnType<typeof capacityState>|null>(null);
+ const measure=(ledger:Backup)=>setCapacity(capacityState(backupSummary(ledger).rows,utf8Length(JSON.stringify(ledger))));
+ useEffect(()=>{let alive=true;void Promise.all([readStamp(),exportLedger()]).then(([saved,ledger])=>{if(alive){setStamp(saved);setCurrent(fingerprint(ledger));measure(ledger);}}).catch(e=>{if(alive)setNotice(e instanceof Error?e.message:'Could not check the backup status. Keep existing records and independent copies.');});return()=>{alive=false;};},[]);
  const run=async(action:()=>Promise<void>)=>{if(lock.current||googleBusy)return;lock.current=true;setBusy(true);onBusy(true);setError('');setNotice('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Backup operation failed.');}finally{lock.current=false;setBusy(false);onBusy(false);}};
  const clear=()=>{setPassword('');setRepeat('');setPreview(null);};
  const switchMode=(m:Mode)=>{setMode(m);setError('');setNotice('');clear();};
- const checkCurrent=async()=>{const hash=fingerprint(await exportLedger());setCurrent(hash);return hash;};
+ const checkCurrent=async()=>{const ledger=await exportLedger();measure(ledger);const hash=fingerprint(ledger);setCurrent(hash);return hash;};
  const recordVerified=async(hash:string)=>{const next={verifiedAt:new Date().toISOString(),fingerprint:hash};await saveStamp(next);setStamp(next);};
  const makeBackup=()=>void run(async()=>{
   if(password!==repeat)throw new Error('Passphrases do not match.');
   if(!await Sharing.isAvailableAsync())throw new Error('File sharing is unavailable on this device.');
-  const ledger=await exportLedger();const envelope=await encryptBackup(ledger,password);
+  const ledger=await exportLedger();measure(ledger);const envelope=await encryptBackup(ledger,password);
   if(fingerprint(await decryptBackup(envelope,password))!==fingerprint(ledger))throw new Error('Backup self-check failed. No file was shared.');
   const file=new File(Paths.cache,'utang-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.utang');
   file.create();file.write(envelope);
@@ -49,12 +52,12 @@ export function BackupScreen({empty,onBusy,onRestored}:{empty:boolean;onBusy:(v:
   else setNotice('Review the selected backup before restoring.');
   setPreview(backup);
  });
- const restore=()=>{if(!preview||!empty||lock.current)return;const selected=preview;Alert.alert('Restore this backup?','All records in the selected backup will be restored into an empty ledger. Existing records cannot be overwritten.',[{text:'Cancel',style:'cancel'},{text:'Restore',onPress:()=>void run(async()=>{await restoreLedger(selected);clear();await onRestored();const hash=await checkCurrent();try{await recordVerified(hash);setNotice('Restored records match the selected backup. Keep the original recovery file.');}catch{setNotice('Records restored. Backup status could not be saved; verify the external copy again.');}Alert.alert('Ledger restored','Review your restored balances and history.');})}]);};
+ const restore=()=>{if(!preview||!empty||lock.current)return;const selected=preview;Alert.alert('Restore this backup?','All records in the selected backup will be restored into an empty ledger. Existing records cannot be overwritten.',[{text:'Cancel',style:'cancel'},{text:'Restore',onPress:()=>void run(async()=>{await restoreLedger(selected);clear();try{await onRestored();const hash=await checkCurrent();if(hash!==fingerprint(selected))throw new Error('Restored snapshot changed after commit.');await recordVerified(hash);setNotice('Restored records match the selected backup. Keep the original recovery file.');Alert.alert('Ledger restored','Review your restored balances and history.');}catch{Alert.alert('Records restored','The restore was committed, but the status could not be refreshed. Reopen the ledger and verify the backup. Do not restore again.');}})}]);};
  const state=backupState(stamp,current),facts=preview?backupSummary(preview):null;
  const action=(label:string,fn:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:busy||googleBusy||disabled}} disabled={busy||googleBusy||disabled} onPress={fn} style={({pressed})=>[s.button,primary&&s.primary,(busy||disabled)&&{opacity:.5},pressed&&{opacity:.75}]}><Text style={[s.actionText,primary&&s.white]}>{label}</Text></Pressable>;
  return <View style={s.wrap}><Text accessibilityRole="header" style={s.heading}>Backup & sync</Text><Text style={s.body}>Protect your records if your phone is lost or damaged.</Text>
  <View style={s.card}><View style={s.row}><View style={s.icon}><Icon name="lock" size={26}/></View><View style={{flex:1,gap:4}}><Text style={s.title}>Encrypted recovery backup</Text><Text style={[s.status,state==='changed'&&{color:c.warning}]}>{state==='current'?'Selected copy matches ledger':state==='changed'?'Ledger changed since verification':state==='unknown'?'Status not checked':'No verified copy yet'}</Text></View></View>
- <Text style={s.body}>Last file verification: {stamp?new Date(stamp.verifiedAt).toLocaleString():'Never'}</Text><Text style={s.muted}>Verification checks the selected file, not its cloud location or continued availability.</Text></View>
+ {capacity&&<View style={s.inset}><Text style={s.label}>Backup capacity · {capacity.percent}% used</Text><Text style={s.muted}>{capacity.rows.toLocaleString()} of {MAX_BACKUP_ROWS.toLocaleString()} records · {(capacity.bytes/1048576).toFixed(2)} of {MAX_PLAINTEXT_BYTES/1048576} MiB</Text><Text style={[s.body,capacity.state!=='within'&&{color:c.warning}]}>{capacity.state==='exceeded'?'This ledger exceeds the supported backup size. Preserve all records and seek support.':capacity.state==='near'?'Approaching the backup limit. Keep verified independent copies and arrange a larger-capacity export.':'Within current backup format limits.'}</Text></View>}<Text style={s.body}>Last file verification: {stamp?new Date(stamp.verifiedAt).toLocaleString():'Never'}</Text><Text style={s.muted}>Verification checks the selected file, not its cloud location or continued availability.</Text></View>
  <View style={s.card}><View style={s.row}><View style={s.icon}><Icon name="backup" size={25}/></View><View style={{flex:1,gap:4}}><Text style={s.title}>Google Drive</Text><Text style={s.muted}>Manual export · No account linked</Text></View></View><Text style={s.body}>Choose Drive in the system share menu to save an encrypted copy. Open Drive to confirm the upload. Keep the passphrase separately.</Text>{action('Create encrypted backup',()=>switchMode('export'),true)}</View>
  <GoogleSheetsCard currentFingerprint={current} disabled={busy||googleBusy} onBusy={v=>{setGoogleBusy(v);onBusy(v);}}/>
  <View style={s.card}><Text style={s.title}>{mode==='export'?'Create a backup':mode==='verify'?'Verify saved backup':'Restore records'}</Text><View style={s.options}>{(['export','verify','restore'] as const).map(m=><Pressable key={m} accessibilityRole="button" accessibilityState={{selected:mode===m,disabled:busy}} disabled={busy||googleBusy} onPress={()=>switchMode(m)} style={[s.button,mode===m&&s.primary]}><Text style={[s.actionText,mode===m&&s.white]}>{m==='export'?'Create':m==='verify'?'Verify':'Restore'}</Text></Pressable>)}</View>

@@ -7,6 +7,7 @@ import {productFields,parseCustomerBatch,type Product} from '../domain/catalog';
 import {overviewSql,paymentPageSql} from './queries';
 import {backupTables,tableNames,validateBackup,type Backup,type Row,type Table} from '../domain/backup';
 import {backupCanonical} from '../domain/backupStatus';
+import {boundedText,debtDescription,textLimits,assertBackupCapacity} from '../domain/backupLimits';
 export type Customer = {id:number;name:string;contact:string;collection_group:string};
 export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash'|'item';description:string;total:number;created_on:string;frequency:Frequency|'unknown';paid:number;regular_paid:number;balance:number};
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
@@ -36,10 +37,11 @@ export const importCustomers=(text:string,expected:number)=>serial(async d=>{
 });
 export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency;custom?:Installment[];createdOn?:string};
 export const addDebt=(v:NewDebt)=>serial(async d=>{
+  const description=debtDescription(v.description,v.kind,v.items);
   const total=v.kind==='cash'?v.cash:itemTotal(v.items); const date=validateOrigination(v.createdOn??today(),today()); if(v.frequency!=='custom'&&v.first<date)throw new Error('First due date cannot be before the utang date.');
   const plan=v.frequency==='custom'?customSchedule(total,v.down,v.custom??[],date):schedule(total,v.down,v.installment,v.first,v.frequency);
   await d.withTransactionAsync(async()=>{
-    const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency,schedule_mode) VALUES(?,?,?,?,?,?,?)',v.customerId,v.kind,v.description.trim()|| (v.kind==='cash'?'Cash utang':v.items.map(i=>i.name).join(', ')),total,date,v.frequency==='custom'?'once':v.frequency,v.frequency==='custom'?'custom':'standard');
+    const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency,schedule_mode) VALUES(?,?,?,?,?,?,?)',v.customerId,v.kind,description,total,date,v.frequency==='custom'?'once':v.frequency,v.frequency==='custom'?'custom':'standard');
     const id=r.lastInsertRowId;
     if(v.kind==='item')for(const i of v.items)await d.runAsync('INSERT INTO debt_items(debt_id,name,quantity,unit_price) VALUES(?,?,?,?)',id,i.name.trim(),i.quantity,i.price);
     for(const i of plan)await d.runAsync('INSERT INTO installments(debt_id,due_date,amount) VALUES(?,?,?)',id,i.dueDate,i.amount);
@@ -47,12 +49,13 @@ export const addDebt=(v:NewDebt)=>serial(async d=>{
   });
 });
 export const recordPayment=(id:number,amount:number,date:string,note:string)=>serial(async d=>{
+  const cleanNote=boundedText(note,'Payment note',textLimits.storedNote);
   assertMoney(amount);validDate(date);if(!amount||date>today())throw new Error('Enter a positive payment and a date no later than today.');
   let paymentId=0;
   await d.withTransactionAsync(async()=>{
     const debt=await d.getFirstAsync<Debt>('SELECT * FROM debt_balances WHERE id=?',id);
     if(!debt||amount>debt.balance||date<debt.created_on)throw new Error('Invalid payment date or amount exceeds remaining balance.');
-    const result=await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',note.trim(),new Date().toISOString());paymentId=result.lastInsertRowId;
+    const result=await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',cleanNote,new Date().toISOString());paymentId=result.lastInsertRowId;
   });
   return paymentId;
 });
@@ -113,7 +116,7 @@ async function readLogical(d:SQLite.SQLiteDatabase){
 }
 export const exportLedger=()=>serial(async d=>{
  let backup:Backup|undefined;
- await d.withTransactionAsync(async()=>{backup=await readLogical(d);});
+ await d.withTransactionAsync(async()=>{let rows=0;for(const t of tableNames){const count=await d.getFirstAsync<{n:number}>('SELECT COUNT(*) AS n FROM '+t);if(!count)throw new Error('Could not count backup records.');rows+=count.n;}assertBackupCapacity(rows,0);backup=await readLogical(d);});
  if(!backup)throw new Error('Could not read ledger.');return backup;
 });
 async function insertLogical(d:SQLite.SQLiteDatabase,backup:Backup){

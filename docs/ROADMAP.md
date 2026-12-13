@@ -128,3 +128,10 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Exclude zero/inverted-area XML nodes when selecting controls or checking amounts; capture actual evidence. Require visible first profile action in core smoke. Version 0.25.0 and extend release gate to include daily item, catch-up, cancellation, promise and dark/large-text workflow.
 - [ ] CI and full new native gate; exact published 0.25.0 APK not available until success.
 - [ ] Physical-device feedback, signing, independent encrypted recovery, Google authorization, P0 export limits and durable payment identity remain pending.
+
+## Phase 26 — backup safety (P0-B)
+- [x] Align new description/item/note write validation; retain legacy long fields losslessly within format capacity.
+- [x] Shared exact UTF-8 plaintext and row limits, preflight count on export, capacity indicator and 80% warning.
+- [x] Clarify committed restore versus failed display refresh; compare current fingerprint after restore before recording verification.
+- [ ] Full capacity enforcement/segmented backup, native independent restore and stable owner signing. Existing writes are not blocked solely by global capacity. No schema change or deletion.
+- [ ] CI and native extended gate, live Google setup and physical-phone testing.

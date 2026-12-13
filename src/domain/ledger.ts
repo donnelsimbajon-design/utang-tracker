@@ -1,3 +1,4 @@
+import {boundedText,textLimits} from './backupLimits';
 export type Frequency = 'daily' | 'weekly' | 'biweekly' | 'every15days' | 'kinsenas' | 'monthly' | 'once' | 'custom';
 export type Installment = { dueDate: string; amount: number };
 export type Item = { name: string; quantity: number; price: number };
@@ -42,6 +43,7 @@ export function itemTotal(items: Item[]) {
   if (!items.length) throw new Error('Add at least one item.');
   let total=0;
   for (const item of items) {
+    boundedText(item.name,'Item name',textLimits.item);
     if (!item.name.trim() || !Number.isSafeInteger(item.quantity) || item.quantity<1 || item.price<=0) throw new Error('Invalid item name, quantity or price.');
     assertMoney(item.price); total+=item.quantity*item.price; assertMoney(total);
   } return total;

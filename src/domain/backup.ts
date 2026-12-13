@@ -1,5 +1,7 @@
 import {assertMoney,validDate} from './ledger';
 import {outcomes,validateVisit,type Outcome} from './visits';
+import {MAX_BACKUP_ROWS,MAX_PLAINTEXT_BYTES} from './backupLimits';
+export {MAX_BACKUP_BYTES} from './backupLimits';
 
 // The table and column names are constants, never taken from imported data.
 export const backupTables={
@@ -16,7 +18,7 @@ export type Table=keyof typeof backupTables;
 export type Row=Record<string,string|number>;
 export type Backup={format:'utang-ledger',version:4,tables:Record<Table,Row[]>};
 export const tableNames=Object.keys(backupTables) as Table[];
-export const MAX_BACKUP_BYTES=64*1024*1024;
+
 const numberFields=new Set(['id','customer_id','debt_id','payment_id','quantity','unit_price','total','amount']);
 const moneyFields=new Set(['unit_price','total','amount']);
 const dateFields=new Set(['created_on','paid_on','due_date','reversed_on','visited_on']);
@@ -29,7 +31,7 @@ export function validateBackup(input:unknown):Backup{
  const source=obj(root.tables);const tables={} as Record<Table,Row[]>;
  let count=0;
  for(const t of tableNames){
-  const entries=((t==='collection_visits'&&(root.version===1||root.version===2))||(t==='products'&&root.version!==4))&&source[t]===undefined?[]:source[t];if(!Array.isArray(entries))return fail();count+=entries.length;if(count>250000)return fail();
+  const entries=((t==='collection_visits'&&(root.version===1||root.version===2))||(t==='products'&&root.version!==4))&&source[t]===undefined?[]:source[t];if(!Array.isArray(entries))return fail();count+=entries.length;if(count>MAX_BACKUP_ROWS)throw new Error('Ledger exceeds the supported backup row limit. Preserve existing records; do not delete data.');
   const ids=new Set<number>();
   tables[t]=entries.map(raw=>{
    const r=obj(raw);const row:Row={};
@@ -39,7 +41,7 @@ export function validateBackup(input:unknown):Backup{
      if(moneyFields.has(k))assertMoney(v);
      row[k]=v;
     }else{
-     if(typeof v!=='string'||v.length>10000)return fail();
+     if(typeof v!=='string'||v.length>MAX_PLAINTEXT_BYTES)return fail();
      if(dateFields.has(k))validDate(v);
      if(k==='created_at'&&!Number.isFinite(Date.parse(v)))return fail();
      row[k]=v;
