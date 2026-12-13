@@ -170,3 +170,8 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Actual recovery diagnostic 16687302271 shows the export's own authenticated-decryption check failed, not just a chooser delay. Inspect Expo SDK 55 Android source: native fromCombined takes ByteArray; JS wrapper leaves base64 strings unchanged. Pass explicitly decoded bytes and fixed 12-byte nonce/16-byte tag; maintain original envelope and 600000 PBKDF2 rounds, self-check and authentication.
 - [x] Add encoding/interoperability tests and make separate-emulator recovery a required gate before publishing new QA APKs. Test exact built bytes, not old pinned faulty APK.
 - [ ] Verify new native round trip, recovery, 0.26→0.32 upgrade and physical device; owner signing and Google authorization pending. Do not use real records yet.
+
+## Phase 33 — verify exact candidate and publication blocker
+- [x] v0.32.0 quality run 49141148740: 82 JS + 14 SQLite = 96 tests, 20/20 Expo Doctor. v0.30.0 native install/extended acceptance passed in 49138947529; release creation returned HTTP 403 despite declared contents: write. No public v0.30.0 release.
+- [x] Add separate exact-run schema 8→9 migration/receipt test, triggered after candidate recovery succeeds or manually dispatched. No restart of current APK build; no application or schema changes.
+- [ ] v0.32.0 native and recovery outcomes, schema upgrade outcome, publication permission resolution, physical acceptance and owner signing. No production approval.

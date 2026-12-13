@@ -1,0 +1,113 @@
+name: Phase 33 — exact candidate schema upgrade
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Android QA preview (Phase 32 release candidate)"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: phase33-schema9
+  cancel-in-progress: false
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.id == 49141148773)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /tmp/utang-upgrade-avd
+      ANDROID_USER_HOME: /tmp/utang-upgrade-user
+      CANDIDATE_RUN: '49141148773'
+      CANDIDATE_SHA: de70530e0eef7562f7e46b9e43c1f0ccccce734f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Require successful native and independent recovery gates for exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" > "$RUNNER_TEMP/candidate-run.json"
+          jq -e --arg sha "$CANDIDATE_SHA" '.head_sha==$sha and .head_branch=="main" and .status=="completed" and .path==".github/workflows/android-preview.yml"' "$RUNNER_TEMP/candidate-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN/jobs?per_page=100" > "$RUNNER_TEMP/candidate-jobs.json"
+          jq -e '
+            def passed($name): [.jobs[] | select(.name==$name or (.name|endswith(" / "+$name)))] | length==1 and all(.[]; .conclusion=="success");
+            passed("apk") and passed("install-smoke") and passed("source") and passed("receiver")
+          ' "$RUNNER_TEMP/candidate-jobs.json"
+      - name: Download exact candidate artifact and pinned schema 8 baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p inputs candidate-artifact
+          gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name utang-tracker-android-qa --dir candidate-artifact
+          (cd candidate-artifact && sha256sum -c SHA256SUMS)
+          gh release download qa-phase26-49118741546-1 --repo "$GITHUB_REPOSITORY" --pattern utang-tracker-QA.apk --output inputs/baseline.apk
+          printf '%s\n' '6be853bbd9878cef4f9d08112d72b8ed9a6a4cbae3e26a66155903e1f2efa755  inputs/baseline.apk' | sha256sum -c -
+          cp candidate-artifact/utang-tracker-QA.apk inputs/candidate.apk
+          (cd inputs && sha256sum baseline.apk candidate.apk > SHA256SUMS)
+          cp inputs/SHA256SUMS inputs/SOURCE-SHA256SUMS
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Verify same package, higher version and signing identity
+        run: |
+          set -euo pipefail
+          (cd inputs && sha256sum -c SHA256SUMS)
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          mkdir -p "$RUNNER_TEMP/upgrade-evidence"
+          for name in baseline candidate; do
+            "$signer" verify --verbose --print-certs "inputs/$name.apk" > "$RUNNER_TEMP/upgrade-evidence/$name-cert.txt"
+            "$(dirname "$signer")/aapt" dump badging "inputs/$name.apk" > "$RUNNER_TEMP/upgrade-evidence/$name-manifest.txt"
+            grep -Fq "package: name='com.donnelsimbajon.utangtracker.qa'" "$RUNNER_TEMP/upgrade-evidence/$name-manifest.txt"
+            test "$(grep -c '^Number of signers: 1$' "$RUNNER_TEMP/upgrade-evidence/$name-cert.txt")" = 1
+          done
+          old="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/baseline-cert.txt" | tr 'A-F' 'a-f' | sort -u)"
+          new="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' "$RUNNER_TEMP/upgrade-evidence/candidate-cert.txt" | tr 'A-F' 'a-f' | sort -u)"
+          [[ "$old" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$new" =~ ^[a-f0-9]{64}$ ]]
+          if [ "$old" != "$new" ]; then echo 'Signing certificates differ. In-place upgrade refused. Never uninstall a ledger to bypass this.' >&2; exit 1; fi
+          grep -Fq "versionCode='26'" "$RUNNER_TEMP/upgrade-evidence/baseline-manifest.txt"
+          grep -Fq "versionCode='32'" "$RUNNER_TEMP/upgrade-evidence/candidate-manifest.txt"
+          cp inputs/*SHA256SUMS "$RUNNER_TEMP/upgrade-evidence/"
+      - name: Install emulator
+        run: |
+          set -euo pipefail
+          sdkmanager_bin="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
+          "$sdkmanager_bin" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          "$(dirname "$sdkmanager_bin")/avdmanager" create avd --force --name utang-upgrade --path "$ANDROID_AVD_HOME/utang-upgrade.avd" --package "system-images;android-36;google_apis;x86_64" <<< no
+          test -f "$ANDROID_AVD_HOME/utang-upgrade.ini"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Create offline records on baseline and upgrade without uninstall
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd utang-upgrade -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/upgrade-evidence/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+          python3 verification/schema9_upgrade.py tests/android_ledger_smoke.py
+      - name: Retain fictional evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase33-schema9-evidence
+          path: |
+            ${{ runner.temp }}/upgrade-evidence/
+            ${{ runner.temp }}/ledger-smoke/
+            ${{ runner.temp }}/candidate-run.json
+            ${{ runner.temp }}/candidate-jobs.json
+          retention-days: 7
+          if-no-files-found: ignore
