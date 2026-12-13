@@ -5,7 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/qa-acceptance.yml'
-      - 'qa/**'
+      - 'qa/extended_android.py'
+      - 'tests/android_ledger_smoke.py'
 permissions:
   contents: read
 jobs:
@@ -22,8 +23,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p qa-output
-          gh release download qa-phase24-48986002732-1 --repo "$GITHUB_REPOSITORY" --pattern utang-tracker-QA.apk --dir qa-output
-          echo '991b87abac81e50f3ce140880541c68a995f00565955459137c4868c10a31f83  qa-output/utang-tracker-QA.apk' | sha256sum -c -
+          gh release download qa-phase26-49118741546-1 --repo "$GITHUB_REPOSITORY" --pattern utang-tracker-QA.apk --dir qa-output
+          echo '6be853bbd9878cef4f9d08112d72b8ed9a6a4cbae3e26a66155903e1f2efa755  qa-output/utang-tracker-QA.apk' | sha256sum -c -
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -146,3 +146,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Diagnose Phase 27 preflight failure: new apksigner emits V2 Signer: certificate SHA-256 digest; old selector missed it. Support both output formats and require a single signer and matching fingerprint.
 - [x] Separate CI source/receiver emulators on exact published v0.26.0, fictional ledger only. Native encryption/share, external file reselect, tamper/wrong password rejection, restore preview, canonical comparison after restart and nonempty restore guard in test source.
 - [ ] Run results and actual system picker/share behavior, physical second-device restore, owner signing, live Google configuration.
+
+## Phase 29 — Google Sheets pilot safeguards
+- [x] Extract and test privacy, link metadata, date freshness, atomic batch planning and full-tab readback validation. Existing Google pilot remains disabled by default.
+- [x] Correct stale published APK acceptance target; upgrade test reached new dashboard with persisted PHP850 but customer row lookup failed, add explicit search.
+- [ ] Native recovery source failed to detect share chooser in run 49123531939; receiver skipped. Inspect evidence and fix independently. No recovery success claim.
+- [ ] Live OAuth setup, modern authorization migration, protected owner signing, native pilot and independent recovery remain mandatory.

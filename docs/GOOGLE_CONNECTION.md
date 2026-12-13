@@ -14,3 +14,6 @@ References:
 - https://react-native-google-signin.github.io/docs/original
 - https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/batchUpdate
 - https://developers.google.com/workspace/drive/api/guides/api-specific-auth
+
+## Phase 29 — hardened pilot source
+Use https://console.cloud.google.com/ to create or choose the owner project, enable Google Drive and Google Sheets APIs, configure OAuth consent and test users, then create an Android client for the exact registered package and stable SHA-1 certificate. Do not paste secrets or grant broad Drive scopes. Public APK remains disabled. Code now checks full Drive permission listing (single owner, no unverified pagination) before and after write, rejects incomplete file discovery, validates link metadata, checks ledger date as well as fingerprint, bounds UTF-8 request size and grid extent, and verifies whole managed tabs for unexpected content. Privacy check and write are separate remote requests, not atomic with sharing changes; never share the workbook. Reports are manually replaced; no import, no background transfer, no encrypted recovery through Sheets. Legacy sign-in migration and live authorization remain blocked on owner setup and separate native work. Do not use real customer records in pilot.

@@ -64,6 +64,12 @@ try:
     assert any("850.00" in x for x in home),"Encrypted ledger did not reopen with the original balance"
     shot("after-upgrade")
     tap(exact("Customers"))
+    # Search explicitly: the customer row may be below the fold.
+    search=find(lambda n:exact("Search customers")(n) and n.get("class")=="android.widget.EditText")
+    tap(lambda n:n.get("class")=="android.widget.EditText" and exact("Search customers")(n))
+    adb("shell","input","text","QA%sSample")
+    adb("shell","input","keyevent",4)
+    time.sleep(1)
     tap(lambda n:n.get("content-desc","").startswith("QA Sample Customer,"))
     find(exact("Record hulog"))
     assert any("850.00" in x for x in labels(dump())),"Customer balance lost"
