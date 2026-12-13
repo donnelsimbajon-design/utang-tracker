@@ -121,3 +121,10 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Run 48837130411 built signed 0.24.0 APK and installed/launched on Android 16. Welcome, dashboard, relaunch, offline customer creation and debt creation reached payment confirmation. Captured confirmation shows PHP150 received and PHP850 remaining on PHP1000 debt.
 - [x] Diagnose UI test failure from actual XML: Android native dialog renders SAVE PAYMENT uppercase; test required exact mixed-case. Make selector case-insensitive and retain clickability preference. Capture confirmation before commit; check persisted receipt and partial queue afterward.
 - [ ] Rerun full native gate; no public release until all checks pass. Physical-device and recovery gates remain open.
+
+## Phase 25 — real-screen acceptance and compact profile
+- [x] Published 0.24.0 QA APK passed core offline ledger test (48986002732); exact published bytes independently downloaded and verified in 48992614507, with core test again passing.
+- [x] Extended acceptance caught an offscreen Add utang action: Android XML bounds [16,628][304,616] on 320dp emulator. Reviewed customer profile screenshot. Place single-debt Record hulog or empty-profile Add utang immediately after name; do not embed buttons in export capture. Slightly reduce profile heading size.
+- [x] Exclude zero/inverted-area XML nodes when selecting controls or checking amounts; capture actual evidence. Require visible first profile action in core smoke. Version 0.25.0 and extend release gate to include daily item, catch-up, cancellation, promise and dark/large-text workflow.
+- [ ] CI and full new native gate; exact published 0.25.0 APK not available until success.
+- [ ] Physical-device feedback, signing, independent encrypted recovery, Google authorization, P0 export limits and durable payment identity remain pending.

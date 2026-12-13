@@ -15,4 +15,4 @@ jobs:
       - name: Expo dependency and configuration diagnostics
         run: npx --yes expo-doctor
       - name: Validate Android UI test syntax
-        run: python3 -m py_compile tests/android_ledger_smoke.py
+        run: python3 -m py_compile tests/android_ledger_smoke.py qa/extended_android.py

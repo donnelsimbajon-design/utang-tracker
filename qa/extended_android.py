@@ -12,8 +12,11 @@ def dump():
 def shot(name):
     (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
     (out/(name+".xml")).write_bytes(ET.tostring(dump(),encoding="utf-8"))
+def visible(node):
+    b=list(map(int,re.findall(r"\d+",node.get("bounds",""))))
+    return len(b)==4 and b[2]>b[0] and b[3]>b[1]
 def locate(root,label,editable=False):
-    nodes=[n for n in root.iter("node") if label.casefold() in (n.get("text","").casefold(),n.get("content-desc","").casefold()) and (not editable or n.get("class")=="android.widget.EditText")]
+    nodes=[n for n in root.iter("node") if visible(n) and label.casefold() in (n.get("text","").casefold(),n.get("content-desc","").casefold()) and (not editable or n.get("class")=="android.widget.EditText")]
     if not nodes:return None
     return next((n for n in nodes if n.get("clickable")=="true"),nodes[0])
 def swipe(direction="down"):
@@ -50,6 +53,7 @@ def exists(label):
 def money_seen(amount):
     # Intl formatting may use a currency prefix or nonbreaking spaces.
     for n in dump().iter("node"):
+        if not visible(n):continue
         for v in (n.get("text",""),n.get("content-desc","")):
             if amount in v:return True
     return False
@@ -86,7 +90,7 @@ try:
     tap("Save customer")
     tap("OK",False)
     open_customer("QA Daily Customer")
-    tap("Add utang")
+    tap("Add utang",False)
     enter("Description (optional)","QA Daily Item")
     tap("Item")
     enter("Item name","QA Rice")
