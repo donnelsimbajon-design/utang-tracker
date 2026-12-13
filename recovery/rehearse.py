@@ -6,7 +6,7 @@ PASS="QAfictionalRecovery2026"
 WRONG="QAwrongRecovery2026"
 DST="/sdcard/Download/"
 TRANSFER=Path("recovery-transfer")
-def wait_text(part,seconds=90,scroll=False):
+def wait_text(part,seconds=600,scroll=False):
     deadline=time.monotonic()+seconds
     while time.monotonic()<deadline:
         root=dump()
@@ -37,7 +37,7 @@ def fresh():
     assert money_seen("0.00")
 def backup():
     restart()
-    tap("Tools",False)
+    tap("Settings and tools",False)
     tap("Backup & sync")
     find("Backup & sync")
 def share_export():
@@ -73,7 +73,7 @@ def share_export():
     adb("unroot")
     adb("wait-for-device")
     adb("shell","input","keyevent",4)
-    wait_text("Verify saved backup",seconds=180,scroll=True)
+    wait_text("Choose the copy saved outside this app",seconds=180,scroll=True)
 def select_file(filename,passphrase,mode):
     tap(mode)
     enter("Backup passphrase",passphrase,True)

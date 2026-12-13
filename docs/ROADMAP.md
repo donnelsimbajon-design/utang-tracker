@@ -158,3 +158,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Tests for rollback, same amount distinct new confirmations and schema 8 upgrade; native tests still required. Journal is local operational metadata, intentionally excluded from backup; restored payments retain original IDs/history, but unresolved confirmations cannot be resumed across restore. No across-device exactly-once claim.
 - [x] Phase 29 quality/native QA passed, published v0.26.0 build 49133656937. Upgrade rehearsal failed on legacy offscreen Save utang selector; add visible-node filtering. Recovery source evidence showed busy disabled controls after 120s, not proof of encryption failure; extend wait for native chooser.
 - [ ] CI and native tests, independent backup restore, stable key and owner Google setup; historical as-of policy and global export capacity still pending.
+
+## Phase 31 — release evidence and targeted test repairs
+- [x] Phase 30 latest quality run 49137955915 passed 79 JS domain tests, 14 SQLite tests, and 20/20 Expo Doctor checks.
+- [x] Inspect upgrade run 49137902965 artifact 16686109101: after actual 0.24.0 to 0.26.0 replacement, dashboard showed Total outstanding PHP850, collected PHP150, customer count 1, welcome state retained. Failure was test selecting non-clickable dashboard Customers text instead of clickable bottom tab. Correct selector and assert outstanding accessibility label.
+- [x] Correct recovery script to wait for the actual post-share notice and allow slow password derivation during verification. These are test repairs, not evidence of a successful recovery.
+- [ ] Latest 0.30.0 APK native receipt restart, schema 8 to 9 APK upgrade, recovery on separate installation, physical phone and owner signing. Google authorization remains disabled by default. Do not certify production.

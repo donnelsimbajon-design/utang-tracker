@@ -61,12 +61,13 @@ try:
     find(exact("Business overview"))
     home=labels(dump())
     assert not any("Welcome to Utang Tracker" in x for x in home),"Welcome state lost"
-    assert any("850.00" in x for x in home),"Encrypted ledger did not reopen with the original balance"
+    assert "Total outstanding ₱850.00" in home,"Encrypted ledger did not reopen with the original balance"
+    assert "₱150.00" in home,"Recorded collection missing after upgrade"
     shot("after-upgrade")
-    tap(exact("Customers"))
-    # Search explicitly: the customer row may be below the fold.
-    search=find(lambda n:exact("Search customers")(n) and n.get("class")=="android.widget.EditText")
-    tap(lambda n:n.get("class")=="android.widget.EditText" and exact("Search customers")(n))
+    # Dashboard contains a separate, non-clickable "Customers" metric.
+    # Use the bottom-navigation accessibility node, not the metric text.
+    tap(lambda n:n.get("content-desc")=="Customers" and n.get("clickable")=="true")
+    tap(lambda n:n.get("class")=="android.widget.EditText" and n.get("content-desc")=="Search customers")
     adb("shell","input","text","QA%sSample")
     adb("shell","input","keyevent",4)
     time.sleep(1)

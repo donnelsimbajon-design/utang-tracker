@@ -12,3 +12,6 @@ Manually run Phase 27 workflow from main with owner_pilot enabled. It signs only
 References: https://developer.android.com/tools/apksigner and https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments.
 
 Phase 28 correction: run 49123078339 stopped on baseline certificate parsing, before candidate validation or installation. Artifact 16680146457 contains actual `V2 Signer: certificate SHA-256 digest` and `Number of signers: 1`. Accept old and new output forms, deduplicate identical scheme digests, require one valid fingerprint. This is not evidence of incompatible signing or successful upgrade.
+
+## Phase 31 evidence
+Run 49137902965 (artifact 16686109101) installed 0.26.0 over 0.24.0 and reopened dashboard without uninstall. Actual post-update XML showed Total outstanding PHP850.00, PHP150.00 collected, customer count 1 and no welcome screen. The profile check failed because the first exact Customers text was a non-clickable dashboard metric, not the navigation control. Use the clickable accessibility node and require the original customer profile before passing. This is a partial native success, not a passed full workflow or schema 9 upgrade.
