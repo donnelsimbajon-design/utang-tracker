@@ -135,3 +135,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Clarify committed restore versus failed display refresh; compare current fingerprint after restore before recording verification.
 - [ ] Full capacity enforcement/segmented backup, native independent restore and stable owner signing. Existing writes are not blocked solely by global capacity. No schema change or deletion.
 - [ ] CI and native extended gate, live Google setup and physical-phone testing.
+
+## Phase 27 — stable QA signing and safe upgrades
+- [x] v0.26.0 published after extended Android smoke (49118741546).
+- [x] Pinned published APK upgrade rehearsal and separate owner-key signing pilot source (no automatic production publication).
+- [ ] Actual no-secret upgrade smoke results; owner protected environment and key setup; owner-key pilot run.
+- [ ] Physical-device update and independent encrypted recovery; production signing, repeatable dependency lock and configured Google integration.

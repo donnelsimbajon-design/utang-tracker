@@ -39,3 +39,6 @@ Phase 16 installation hardening: public direct APK prerelease only after archive
 
 ## Phase 19 backup and sync
 Manual share to Drive or Files, not direct OAuth. After saving externally, choose the saved file again; decrypt and validate and compare canonical SHA-256 to current logical rows. Last verification records only selected file validity and equality, not a cloud upload or external location. Verification may mark a readable older file as stale. Restore previews counts and balance and compares all canonical rows inside the write transaction before commit. No passphrase or plaintext backup persisted. Encrypted share cache is OS-reclaimable, not an independent backup. Native recovery drill remains mandatory.
+
+## Phase 27 — upgrade validation
+See PHASE27_SIGNING_AND_UPGRADES.md. Do not confuse the normal QA certificate with a stable owner signing identity. The fixed-pair upgrade rehearsal is non-destructive and uses fictional data. Owner-controlled QA signing is manual and disabled until configured; no real-data release claim.

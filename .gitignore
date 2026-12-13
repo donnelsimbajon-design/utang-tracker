@@ -10,3 +10,7 @@ ios/
 .env*
 *.jks
 *.keystore
+*.p12
+*.pkcs12
+*.key
+*.pem
