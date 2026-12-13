@@ -33,6 +33,7 @@ def fresh():
     time.sleep(20)
     tap("Get started",False)
     exists("Business overview")
+    exists("Add first customer")
     assert money_seen("0.00")
 def backup():
     restart()
@@ -130,6 +131,7 @@ def receiver():
     wait_text("Wrong passphrase or damaged backup file.",scroll=True)
     shot("tampered-file-rejected")
     restart()
+    exists("Add first customer")
     assert money_seen("0.00"),"Failed restore changed empty ledger"
     backup()
     select_file("qa-recovery.utang",PASS,"Restore")
