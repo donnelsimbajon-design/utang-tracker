@@ -20,7 +20,7 @@ export function WelcomeGate({children}:{children:(showWelcome:()=>void)=>React.R
  if(status==='ledger')return <>{children(()=>{setError('');setStatus('welcome');})}</>;
  return <SafeAreaView style={s.safe}><ScrollView style={{flex:1}} contentContainerStyle={s.content}>
  <View style={s.brandRow}><BrandMark/><Text style={s.brand}>Utang Tracker</Text></View>
- <View style={s.hero}><View style={s.heroIcon}><Icon name="utang" size={40} color={c.onPrimary}/></View><Text style={s.eyebrow}>YOUR EVERYDAY LEDGER</Text><Text accessibilityRole="header" style={s.heading}>Welcome to Utang Tracker</Text><Text style={s.heroBody}>Simple records. Clear balances. More time for your business.</Text></View>
+ <View style={s.hero}><BrandMark size={76}/><Text style={s.eyebrow}>YOUR EVERYDAY LEDGER</Text><Text accessibilityRole="header" style={s.heading}>Welcome to Utang Tracker</Text><Text style={s.heroBody}>Simple records. Clear balances. More time for your business.</Text></View>
  <View style={s.group}>{features.map((item,i)=><React.Fragment key={item.icon}>{i>0&&<View style={s.rule}/>}<View style={s.feature}><View style={s.icon}><Icon name={item.icon} size={25}/></View><View style={s.featureCopy}><Text style={s.title}>{item.title}</Text><Text style={s.body}>{item.detail}</Text></View></View></React.Fragment>)}</View>
  <Text style={s.body}>No account needed. Reminders are optional. The app records payments; it does not transfer money.</Text>
  {error?<Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>:null}
@@ -33,12 +33,12 @@ const makeStyles=(c:Palette)=>StyleSheet.create({
  safe:{flex:1,backgroundColor:c.canvas},loading:{flex:1,alignItems:'center',justifyContent:'center',gap:sp.lg,padding:sp.xl},
  content:{width:'100%',maxWidth:540,alignSelf:'center',padding:sp.lg,gap:sp.lg},
  brandRow:{flexDirection:'row',alignItems:'center',gap:sp.md},brand:{fontSize:18,fontWeight:'600',color:c.text,flex:1},
- hero:{backgroundColor:c.primary,borderRadius:r.sheet,padding:sp.xl,gap:sp.md},
+ hero:{backgroundColor:c.primary,borderRadius:r.sheet,padding:sp.lg,gap:sp.sm},
  heroIcon:{width:60,height:60,borderRadius:18,borderWidth:1,borderColor:c.heroRule,alignItems:'center',justifyContent:'center'},
  eyebrow:{fontSize:12,lineHeight:18,fontWeight:'600',letterSpacing:1,color:c.onPrimaryMuted},
- heading:{fontSize:32,lineHeight:39,letterSpacing:-.7,fontWeight:'700',color:c.onPrimary},
+ heading:{fontSize:30,lineHeight:38,letterSpacing:-.7,fontWeight:'700',color:c.onPrimary},
  heroBody:{fontSize:17,lineHeight:25,color:c.onPrimaryMuted},
- group:{backgroundColor:c.surface,borderRadius:r.card,paddingHorizontal:sp.lg},
+ group:{backgroundColor:c.surface,borderRadius:r.card,borderWidth:1,borderColor:c.border,paddingHorizontal:sp.lg},
  feature:{flexDirection:'row',alignItems:'center',gap:sp.md,paddingVertical:sp.md},
  featureCopy:{flex:1,gap:4},icon:{width:48,height:48,borderRadius:r.control,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'},
  title:{fontSize:17,lineHeight:23,fontWeight:'600',color:c.text},body:{fontSize:15,lineHeight:22,color:c.secondary},

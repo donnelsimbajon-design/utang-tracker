@@ -1,8 +1,8 @@
 export type ThemeChoice='system'|'light'|'dark';
 export type Language='en'|'fil'|'ceb';
-export const light={canvas:'#F2F2F7',surface:'#FFFFFF',primary:'#0058C8',pressed:'#00449D',soft:'#E8F0FC',text:'#1C1C1E',secondary:'#595961',border:'#D1D1D6',error:'#B42318',warning:'#92510D',onPrimary:'#FFFFFF',onPrimaryMuted:'#EAF2FF',heroRule:'#8BB8F5'};
+export const light={canvas:'#F3F7F4',surface:'#FFFFFF',primary:'#12664E',pressed:'#0D503E',soft:'#E4F2E9',text:'#172820',secondary:'#53675B',border:'#CDDCD2',error:'#B42318',warning:'#92510D',onPrimary:'#FFFFFF',onPrimaryMuted:'#E4F5EB',heroRule:'#8AC4AC'};
 export type Palette=typeof light;
-export const dark:Palette={canvas:'#101014',surface:'#1C1C1E',primary:'#92BFFF',pressed:'#74A7F2',soft:'#23334C',text:'#F5F5F7',secondary:'#B9B9C2',border:'#48484A',error:'#FFB4AB',warning:'#FFD08A',onPrimary:'#102442',onPrimaryMuted:'#193459',heroRule:'#365888'};
+export const dark:Palette={canvas:'#111B17',surface:'#1B2922',primary:'#83DDB2',pressed:'#64C69A',soft:'#263F33',text:'#F1F7F3',secondary:'#B5C9BD',border:'#405448',error:'#FFB4AB',warning:'#FFD08A',onPrimary:'#102B20',onPrimaryMuted:'#1A3B2B',heroRule:'#48775D'};
 export function resolveTheme(choice:ThemeChoice,system:'light'|'dark'|null|undefined){return choice==='system'?(system==='dark'?'dark':'light'):choice;}
 export function isTheme(x:unknown):x is ThemeChoice{return x==='system'||x==='light'||x==='dark';}
 export function isLanguage(x:unknown):x is Language{return x==='en'||x==='fil'||x==='ceb';}
