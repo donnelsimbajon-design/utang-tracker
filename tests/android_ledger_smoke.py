@@ -69,6 +69,8 @@ try:
     enter("Cash amount (PHP)","1000")
     tap("One-time")
     tap("Save utang")
+    if locate(dump(),"Confirm utang") is not None:
+        tap("Confirm and save",False)
     tap("OK",False)
     tap("Utang",False)
     tap("Record hulog")
