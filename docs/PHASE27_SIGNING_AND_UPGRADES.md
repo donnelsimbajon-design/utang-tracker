@@ -15,3 +15,5 @@ Phase 28 correction: run 49123078339 stopped on baseline certificate parsing, be
 
 ## Phase 31 evidence
 Run 49137902965 (artifact 16686109101) installed 0.26.0 over 0.24.0 and reopened dashboard without uninstall. Actual post-update XML showed Total outstanding PHP850.00, PHP150.00 collected, customer count 1 and no welcome screen. The profile check failed because the first exact Customers text was a non-clickable dashboard metric, not the navigation control. Use the clickable accessibility node and require the original customer profile before passing. This is a partial native success, not a passed full workflow or schema 9 upgrade.
+
+Phase 34: exact v0.26→0.32 in-place schema upgrade verified by 49147781945, in addition to earlier fixed-pair test. This proves these particular QA APKs are compatible, not that owner-signing is configured or future signing is guaranteed.

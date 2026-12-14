@@ -175,3 +175,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] v0.32.0 quality run 49141148740: 82 JS + 14 SQLite = 96 tests, 20/20 Expo Doctor. v0.30.0 native install/extended acceptance passed in 49138947529; release creation returned HTTP 403 despite declared contents: write. No public v0.30.0 release.
 - [x] Add separate exact-run schema 8→9 migration/receipt test, triggered after candidate recovery succeeds or manually dispatched. No restart of current APK build; no application or schema changes.
 - [ ] v0.32.0 native and recovery outcomes, schema upgrade outcome, publication permission resolution, physical acceptance and owner signing. No production approval.
+
+## Phase 34 — verified v0.32.0 QA release
+- [x] Run 49141148773 passed apk, install-smoke, independent recovery source and receiver, and publish. Exact public APK 96,169,379 bytes; SHA256 89227b84731a3d763702932167be5224c1974149ac54cb51aaa407c52a45946c.
+- [x] Run 49147781945 passed exact schema 8→9 migration (PHP850 preserved; new PHP50 receipt survives restart; final PHP800).
+- [x] 96 automated tests and 20/20 Expo Doctor. Document physical owner acceptance and remaining release gates in PHASE34_OWNER_ACCEPTANCE.md.
+- [ ] Physical independent recovery, owner signing, actual reminder delivery, PDF/print and Google consent. Feature freeze; production not approved.

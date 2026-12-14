@@ -14,3 +14,5 @@ Use fictional data only for now. Record phone model, Android version, APK tag an
 Phase 32: full fixed-pair 0.24→0.26 upgrade passed (49138947550); recovery diagnostic confirms fresh encryption self-check fails on old APK. New release gate requires independent recovery; no production signoff until actual pass. Existing v0.26.0 should remain fictional-data-only; no uninstallation or downgrade.
 
 Phase 33: 96 automated tests and 20/20 Expo Doctor on v0.32.0 source. v0.30.0 native acceptance passed, publication HTTP 403. Separate exact-candidate schema9 workflow added; requires APK, native acceptance, source and receiver recovery successes before testing migration. Pending until run completes. No signing or OAuth changes.
+
+Phase 34: all candidate emulator recovery and migration gates passed and v0.32.0 published. See PHASE34_OWNER_ACCEPTANCE.md for immutable release identity, exact jobs/log evidence and physical acceptance checklist. Production still NO GO pending owner/physical checks and stable signing.
