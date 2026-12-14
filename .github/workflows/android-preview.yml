@@ -1,4 +1,4 @@
-name: Android QA preview (Phase 36 branding release candidate)
+name: Android QA preview (Phase 32 release candidate)
 on:
   workflow_dispatch:
   push:
