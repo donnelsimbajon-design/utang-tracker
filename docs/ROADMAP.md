@@ -181,3 +181,9 @@ See [Customer records and recovery roadmap](CUSTOMER_RECORDS_ROADMAP.md). Comple
 - [x] Run 49147781945 passed exact schema 8→9 migration (PHP850 preserved; new PHP50 receipt survives restart; final PHP800).
 - [x] 96 automated tests and 20/20 Expo Doctor. Document physical owner acceptance and remaining release gates in PHASE34_OWNER_ACCEPTANCE.md.
 - [ ] Physical independent recovery, owner signing, actual reminder delivery, PDF/print and Google consent. Feature freeze; production not approved.
+
+## Phase 35 — exact published APK retest
+- [x] Independently download original build artifact 16688167907, verify SHA-256 matches public release metadata (89227b84731a3d763702932167be5224c1974149ac54cb51aaa407c52a45946c), exact 96,169,379 bytes, ZIP integrity and four native ABIs.
+- [x] Inspect actual Android XML from artifacts 16688791785 and 16690127199: recovered receipt UT-000001 PHP150 and PHP850 remaining; dark/large profile, missed payment/collection split, canonical recovery 2 customers, 2 debts, 2 payments, 19 total rows, PHP1700 outstanding; nonempty restore guard.
+- [x] Retarget standalone acceptance workflow to exact published v0.32.0; verify checksum, size and installed version before existing extended offline tests. No source APK rebuild or new release.
+- [ ] Fresh published-binary acceptance outcome, physical phone/notification/print and owner signing remain pending.

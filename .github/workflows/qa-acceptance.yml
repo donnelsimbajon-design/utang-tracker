@@ -1,4 +1,4 @@
-name: Phase 25 acceptance — published APK
+name: Phase 35 acceptance — exact published APK
 on:
   workflow_dispatch:
   push:
@@ -22,9 +22,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           mkdir -p qa-output
-          gh release download qa-phase26-49118741546-1 --repo "$GITHUB_REPOSITORY" --pattern utang-tracker-QA.apk --dir qa-output
-          echo '6be853bbd9878cef4f9d08112d72b8ed9a6a4cbae3e26a66155903e1f2efa755  qa-output/utang-tracker-QA.apk' | sha256sum -c -
+          gh release download qa-phase32-49141148773-1 --repo "$GITHUB_REPOSITORY" --pattern utang-tracker-QA.apk --dir qa-output
+          echo '89227b84731a3d763702932167be5224c1974149ac54cb51aaa407c52a45946c  qa-output/utang-tracker-QA.apk' | sha256sum -c -
+          test "$(stat -c %s qa-output/utang-tracker-QA.apk)" = 96169379
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -60,6 +62,9 @@ jobs:
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
           adb shell input keyevent 82
           adb install qa-output/utang-tracker-QA.apk
+          adb shell dumpsys package com.donnelsimbajon.utangtracker.qa > "$RUNNER_TEMP/package.txt"
+          grep -Fq 'versionCode=32 ' "$RUNNER_TEMP/package.txt"
+          grep -Fq 'versionName=0.32.0' "$RUNNER_TEMP/package.txt"
           adb shell pm path com.donnelsimbajon.utangtracker.qa
           adb logcat -c
           adb shell am start -W -n com.donnelsimbajon.utangtracker.qa/.MainActivity
@@ -96,10 +101,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase25-acceptance-evidence
+          name: phase35-published-acceptance-evidence
           path: |
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/runtime.log
+            ${{ runner.temp }}/package.txt
             ${{ runner.temp }}/home.xml
             ${{ runner.temp }}/home.png
             ${{ runner.temp }}/welcome.xml
