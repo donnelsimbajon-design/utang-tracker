@@ -35,15 +35,15 @@ const makeStyles=(c:Palette)=>StyleSheet.create({
  brandRow:{flexDirection:'row',alignItems:'center',gap:sp.md},brand:{fontSize:18,fontWeight:'600',color:c.text,flex:1},
  hero:{backgroundColor:c.primary,borderRadius:r.sheet,padding:sp.lg,gap:sp.sm},
  heroIcon:{width:60,height:60,borderRadius:18,borderWidth:1,borderColor:c.heroRule,alignItems:'center',justifyContent:'center'},
- eyebrow:{fontSize:12,lineHeight:18,fontWeight:'600',letterSpacing:1,color:c.onPrimaryMuted},
+ eyebrow:{fontSize:14,lineHeight:18,fontWeight:'600',letterSpacing:1,color:c.onPrimaryMuted},
  heading:{fontSize:30,lineHeight:38,letterSpacing:-.7,fontWeight:'700',color:c.onPrimary},
  heroBody:{fontSize:17,lineHeight:25,color:c.onPrimaryMuted},
  group:{backgroundColor:c.surface,borderRadius:r.card,borderWidth:1,borderColor:c.border,paddingHorizontal:sp.lg},
  feature:{flexDirection:'row',alignItems:'center',gap:sp.md,paddingVertical:sp.md},
  featureCopy:{flex:1,gap:4},icon:{width:48,height:48,borderRadius:r.control,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'},
- title:{fontSize:17,lineHeight:23,fontWeight:'600',color:c.text},body:{fontSize:15,lineHeight:22,color:c.secondary},
+ title:{fontSize:17,lineHeight:23,fontWeight:'600',color:c.text},body:{fontSize:16,lineHeight:22,color:c.secondary},
  rule:{height:StyleSheet.hairlineWidth,backgroundColor:c.border},footer:{width:'100%',maxWidth:540,alignSelf:'center',backgroundColor:c.canvas,padding:sp.lg,gap:sp.sm},
  button:{minHeight:56,backgroundColor:c.primary,borderRadius:r.control,padding:sp.md,justifyContent:'center',alignItems:'center'},
  buttonText:{fontSize:17,fontWeight:'600',color:c.onPrimary,textAlign:'center'},secondaryButton:{minHeight:touch,padding:sp.md,alignItems:'center',justifyContent:'center'},
- secondaryText:{fontSize:16,fontWeight:'600',color:c.primary},caption:{fontSize:13,lineHeight:19,color:c.secondary,textAlign:'center'},error:{fontSize:15,lineHeight:22,color:c.error}
+ secondaryText:{fontSize:16,fontWeight:'600',color:c.primary},caption:{fontSize:14,lineHeight:19,color:c.secondary,textAlign:'center'},error:{fontSize:16,lineHeight:22,color:c.error}
 });

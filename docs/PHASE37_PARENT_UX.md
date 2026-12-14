@@ -1,0 +1,12 @@
+# Phase 37 — Parent-friendly UX redesign, v0.34.0
+
+## Audit and design decisions
+- Expo/React Native, state-driven four ledger tabs and contextual modes, optional device authentication and welcome gate; no account login exists. More provides direct access to existing tools, not a duplicate screen.
+- Core ledger, schema, encrypted database, receipt journal, backup/recovery, reminders and Google integration services reviewed for boundaries; none modified. Google authorization remains disabled unless owner configuration is provided.
+- Design system: approved cartoon assets, green light/dark palette, 52dp shared controls, 56dp main buttons, 16sp body/label, 18sp main actions, 28–34sp headings and money, system fonts and font scaling. Accessible labels, selected states, native confirmations and safe-area layout retained. Apple HIG inspired; Android touch targets prioritized.
+- Home: greeting, date, reminder shortcut, customers with balances, direct record-payment action, existing recent receipts, calendar, collection totals and navigation. Customer cards: actual contact, balance and readable paid/partial/overdue states. New debt: separate numbered cards and existing schedule review; still a scrolling form, not a multi-page wizard. Payment: amount early, balance preview first, existing duplicate-safe confirm, saved receipt notice and Done action. More opens existing settings.
+- Shared text, touch and surface polish across welcome, lock, statements, calendar, catalog, import, analytics, backup, Sheets, payment history/insights, visits, reminders and appearance. Device lock now scrolls for large fonts.
+
+## Acceptance gates (not yet verified)
+- Run CI and Android 16 smoke, extended payment, and separate-emulator recovery. Verify exact published candidate, launcher icon, splash, signing compatibility with v0.33.0, and upgrade without data loss. No new production approval.
+- Physical acceptance on small screen and Infinix, 1.0/1.3/2.0 system text, TalkBack, keyboard, dark mode, all tabs including More, all screens and controls, cash/item debts, partial/full payments, receipt sharing, independent backup restore, notifications, Google consent if configured. Ask parents to independently add customer/debt and record payment. Full translation, multi-step wizard, richer profile/collection redesign, useful reduced-motion animation, and every-screen screenshot/physical verification remain open. Never uninstall existing records. Fictional data only until release gates pass.
