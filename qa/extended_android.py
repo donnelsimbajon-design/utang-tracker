@@ -169,7 +169,7 @@ try:
     restart()
     package_info=adb("shell","dumpsys","package",package).decode()
     version_match=re.search(r"\bversionCode=(\d+)\b",package_info)
-    if version_match and int(version_match.group(1))>=34:
+    if os.environ.get("PARENT_UX_EXTRA_QA")=="1" and version_match and int(version_match.group(1))>=34:
         tap("More tools",False)
         expect("Settings & tools")
         tap("Back to ledger",False)

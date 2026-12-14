@@ -180,7 +180,7 @@ jobs:
           adb shell uiautomator dump /sdcard/utang-qa.xml
           adb pull /sdcard/utang-qa.xml "$RUNNER_TEMP/reopened.xml"
           grep -Fq 'Business overview' "$RUNNER_TEMP/reopened.xml"
-          python3 qa/extended_android.py
+          PARENT_UX_EXTRA_QA=1 python3 qa/extended_android.py
           adb logcat -d -s AndroidRuntime:E | tee "$RUNNER_TEMP/runtime.log"
           if grep -q 'Process: com.donnelsimbajon.utangtracker.qa,' "$RUNNER_TEMP/runtime.log"; then exit 1; fi
       - name: Save emulator diagnostics
