@@ -3,7 +3,7 @@ import os, re, subprocess, time, xml.etree.ElementTree as ET
 from pathlib import Path
 out=Path(os.environ["RUNNER_TEMP"])/"ledger-smoke"
 out.mkdir(exist_ok=True)
-package="com.donnelsimbajon.utangtracker.qa"
+package=os.environ.get("UTANG_QA_PACKAGE","com.donnelsimbajon.utangtracker.qa")
 def adb(*args):
     return subprocess.check_output(["adb",*map(str,args)],timeout=30)
 def dump():

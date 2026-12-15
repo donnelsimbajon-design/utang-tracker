@@ -1,0 +1,293 @@
+name: Phase 38 — owner Google Sheets pilot
+on:
+  workflow_dispatch:
+    inputs:
+      owner_authorized:
+        description: "I registered the pilot package and certificate in Google Cloud; protected signing environment is ready"
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: sheets-pilot-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main' && inputs.owner_authorized
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm install
+      - run: npm run typecheck && npm test && python3 tests/schema_test.py
+      - run: npx --yes expo-doctor
+      - name: Verify approved logo assets and app version
+        run: |
+          set -euo pipefail
+          test "$(git hash-object assets/icon.png)" = ca47232b34716cf7f9968b2e339679c31c11959e
+          test "$(git hash-object assets/brand-mark.png)" = aa142f030ced377f7055df9758199b02446607ce
+          node -e "const e=require('./app.json').expo;if(e.version!=='0.34.0'||e.android.versionCode!==34||e.icon!=='./assets/icon.png'||e.android.adaptiveIcon.foregroundImage!=='./assets/brand-mark.png')process.exit(1)"
+      - name: Isolate test app from production
+        run: |
+          node -e "const fs=require('fs');const p=require('./app.json');p.expo.android.package += '.sheetsqa';p.expo.name += ' Sheets QA';fs.writeFileSync('app.json',JSON.stringify(p,null,2));"
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --no-install
+      - uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+      - name: Build standalone test APK
+        env:
+          EXPO_PUBLIC_GOOGLE_SHEETS_ENABLED: 'true'
+        working-directory: android
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86,x86_64 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then exit 0; fi
+            if [ "$attempt" = 3 ] || ! grep -Eq '429|Too Many Requests|503 Service Unavailable' "$RUNNER_TEMP/gradle-build.log"; then exit 1; fi
+            sleep $((attempt * 45))
+          done
+      - name: Verify universal APK and manifest
+        shell: bash
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$apk"
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$signer" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
+          unzip -tq "$apk"
+          aapt="$(dirname "$signer")/aapt"
+          "$aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.donnelsimbajon.utangtracker.sheetsqa'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "versionName='0.34.0'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "versionCode='34'" "$RUNNER_TEMP/apk-badging.txt"
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            unzip -Z1 "$apk" | grep -E "^lib/$abi/[^/]+\.so$" > /dev/null
+          done
+          "$(dirname "$signer")/zipalign" -c -P 16 -v 4 "$apk"
+
+          mkdir -p qa-output
+          cp "$apk" qa-output/utang-tracker-QA.apk
+          cp "$RUNNER_TEMP/apk-badging.txt" qa-output/APK-METADATA.txt
+          cp "$RUNNER_TEMP/apk-signature.txt" qa-output/APK-SIGNATURE.txt
+          printf 'Commit: %s\nVersion: 0.34.0\nAPK bytes: %s\n' "$GITHUB_SHA" "$(stat -c %s "$apk")" > qa-output/BUILD-INFO.txt
+          (cd qa-output && sha256sum utang-tracker-QA.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sheets-pilot-unsigned-input
+          path: qa-output/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Retain build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheets-pilot-build-diagnostics
+          path: |
+            ${{ runner.temp }}/gradle-build.log
+            ${{ runner.temp }}/apk-badging.txt
+            ${{ runner.temp }}/apk-signature.txt
+          retention-days: 7
+          if-no-files-found: ignore
+  owner-sign:
+    needs: apk
+    if: github.ref == 'refs/heads/main' && inputs.owner_authorized
+    environment: android-sheets-pilot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sheets-pilot-unsigned-input
+          path: inputs
+      - name: Sign isolated Sheets pilot with registered owner key
+        env:
+          QA_KEYSTORE_BASE64: ${{ secrets.QA_KEYSTORE_BASE64 }}
+          QA_STORE_PASSWORD: ${{ secrets.QA_STORE_PASSWORD }}
+          QA_KEY_ALIAS: ${{ secrets.QA_KEY_ALIAS }}
+          QA_KEY_PASSWORD: ${{ secrets.QA_KEY_PASSWORD }}
+          QA_CERT_SHA256: ${{ vars.QA_CERT_SHA256 }}
+          QA_CERT_SHA1: ${{ vars.QA_CERT_SHA1 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${QA_KEYSTORE_BASE64:?Configure the protected Sheets pilot signing environment}"
+          : "${QA_STORE_PASSWORD:?Missing store password}"
+          : "${QA_KEY_ALIAS:?Missing key alias}"
+          : "${QA_KEY_PASSWORD:?Missing key password}"
+          : "${QA_CERT_SHA256:?Missing expected certificate SHA-256}"
+          : "${QA_CERT_SHA1:?Missing registered certificate SHA-1}"
+          expected256="$(printf '%s' "$QA_CERT_SHA256" | tr -d ':' | tr 'A-F' 'a-f')"
+          expected1="$(printf '%s' "$QA_CERT_SHA1" | tr -d ':' | tr 'A-F' 'a-f')"
+          [[ "$expected256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$expected1" =~ ^[a-f0-9]{40}$ ]]
+          ks="$(mktemp "$RUNNER_TEMP/utang-sheets-XXXXXX.jks")"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$QA_KEYSTORE_BASE64" | base64 --decode > "$ks"
+          unset QA_KEYSTORE_BASE64
+          (cd inputs && sha256sum -c SHA256SUMS)
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$signer"
+          mkdir -p qa-output
+          "$signer" sign --ks "$ks" --ks-key-alias "$QA_KEY_ALIAS" --ks-pass env:QA_STORE_PASSWORD --key-pass env:QA_KEY_PASSWORD --v4-signing-enabled false --out qa-output/utang-tracker-QA.apk inputs/utang-tracker-QA.apk
+          "$signer" verify --verbose --print-certs qa-output/utang-tracker-QA.apk > qa-output/APK-SIGNATURE.txt
+          actual256="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: ([a-fA-F0-9]{64})$/\2/p' qa-output/APK-SIGNATURE.txt | tr 'A-F' 'a-f' | sort -u)"
+          actual1="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-1 digest: ([a-fA-F0-9]{40})$/\2/p' qa-output/APK-SIGNATURE.txt | tr 'A-F' 'a-f' | sort -u)"
+          test "$actual256" = "$expected256"
+          test "$actual1" = "$expected1"
+          test "$(grep -c '^Number of signers: 1$' qa-output/APK-SIGNATURE.txt)" = 1
+          "$(dirname "$signer")/zipalign" -c -P 16 -v 4 qa-output/utang-tracker-QA.apk > /dev/null
+          "$(dirname "$signer")/aapt" dump badging qa-output/utang-tracker-QA.apk > qa-output/APK-METADATA.txt
+          grep -Fq "package: name='com.donnelsimbajon.utangtracker.sheetsqa'" qa-output/APK-METADATA.txt
+          grep -Fq "versionName='0.34.0'" qa-output/APK-METADATA.txt
+          printf 'Commit: %s\nPilot: Google Sheets; owner authorization required\nAPK bytes: %s\n' "$GITHUB_SHA" "$(stat -c %s qa-output/utang-tracker-QA.apk)" > qa-output/BUILD-INFO.txt
+          (cd qa-output && sha256sum utang-tracker-QA.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: utang-tracker-android-qa
+          path: qa-output/
+          if-no-files-found: error
+          retention-days: 7
+  install-smoke:
+    needs: owner-sign
+    runs-on: ubuntu-24.04
+    env:
+      UTANG_QA_PACKAGE: com.donnelsimbajon.utangtracker.sheetsqa
+      ANDROID_AVD_HOME: /tmp/utang-android-avd
+      ANDROID_USER_HOME: /tmp/utang-android-user
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: utang-tracker-android-qa
+          path: qa-output
+      - name: Verify downloaded APK checksum
+        working-directory: qa-output
+        run: sha256sum -c SHA256SUMS
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Install Android emulator system image
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager_bin="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
+          test -x "$sdkmanager_bin"
+          avdmanager_bin="$(dirname "$sdkmanager_bin")/avdmanager"
+          test -x "$avdmanager_bin"
+          "$sdkmanager_bin" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          "$avdmanager_bin" create avd --force --name utang-qa --path "$ANDROID_AVD_HOME/utang-qa.avd" --package "system-images;android-36;google_apis;x86_64" <<< no
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/utang-qa.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx utang-qa
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Install and launch APK on Android 16
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd utang-qa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'result=$?; if [ "$result" != 0 ]; then cat "$RUNNER_TEMP/emulator.log" || true; fi; adb emu kill || true; exit "$result"' EXIT
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+          adb install qa-output/utang-tracker-QA.apk
+          adb shell pm path com.donnelsimbajon.utangtracker.sheetsqa
+          adb logcat -c
+          adb shell am start -W -n com.donnelsimbajon.utangtracker.sheetsqa/.MainActivity
+          sleep 20
+          adb shell pidof com.donnelsimbajon.utangtracker.sheetsqa
+          adb shell uiautomator dump /sdcard/utang-qa.xml
+          adb pull /sdcard/utang-qa.xml "$RUNNER_TEMP/welcome.xml"
+          grep -Fq 'Welcome to Utang Tracker' "$RUNNER_TEMP/welcome.xml"
+          adb exec-out screencap -p > "$RUNNER_TEMP/welcome.png"
+          python3 - <<'PY'
+          import re, subprocess, xml.etree.ElementTree as ET, os
+          root = ET.parse(os.path.join(os.environ['RUNNER_TEMP'], 'welcome.xml'))
+          node = next(n for n in root.iter('node') if n.get('content-desc') == 'Get started')
+          x1,y1,x2,y2 = map(int,re.findall(r'\d+',node.attrib['bounds']))
+          subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)],check=True)
+          PY
+          sleep 10
+          adb shell uiautomator dump /sdcard/utang-qa.xml
+          adb pull /sdcard/utang-qa.xml "$RUNNER_TEMP/home.xml"
+          adb exec-out screencap -p > "$RUNNER_TEMP/home.png"
+          grep -Fq 'Business overview' "$RUNNER_TEMP/home.xml"
+          grep -Fq 'Total outstanding' "$RUNNER_TEMP/home.xml"
+          grep -Fq 'Add first customer' "$RUNNER_TEMP/home.xml"
+          adb shell am force-stop com.donnelsimbajon.utangtracker.sheetsqa
+          adb shell am start -W -n com.donnelsimbajon.utangtracker.sheetsqa/.MainActivity
+          sleep 10
+          adb shell uiautomator dump /sdcard/utang-qa.xml
+          adb pull /sdcard/utang-qa.xml "$RUNNER_TEMP/reopened.xml"
+          grep -Fq 'Business overview' "$RUNNER_TEMP/reopened.xml"
+          PARENT_UX_EXTRA_QA=1 python3 qa/extended_android.py
+          python3 - <<'PY'
+          import sys,time
+          sys.path.insert(0,"recovery")
+          from android_ui import *
+          adb("shell","am","force-stop",package)
+          adb("shell","am","start","-W","-n",package+"/.MainActivity")
+          time.sleep(10)
+          tap("More tools",False)
+          tap("Backup & sync")
+          find("Connect Google Sheets")
+          shot("sheets-enabled-no-account")
+          PY
+          adb logcat -d -s AndroidRuntime:E | tee "$RUNNER_TEMP/runtime.log"
+          if grep -q 'Process: com.donnelsimbajon.utangtracker.sheetsqa,' "$RUNNER_TEMP/runtime.log"; then exit 1; fi
+      - name: Save emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-install-diagnostics
+          path: |
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/runtime.log
+            ${{ runner.temp }}/home.xml
+            ${{ runner.temp }}/home.png
+            ${{ runner.temp }}/welcome.xml
+            ${{ runner.temp }}/welcome.png
+            ${{ runner.temp }}/reopened.xml
+            ${{ runner.temp }}/ledger-smoke/
+          if-no-files-found: ignore
+          retention-days: 7
+  recovery:
+    needs: install-smoke
+    uses: ./.github/workflows/qa-recovery.yml
+    with:
+      qa_package: com.donnelsimbajon.utangtracker.sheetsqa
+    permissions:
+      contents: read
+  pilot-ready-for-live-test:
+    needs: recovery
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: utang-tracker-android-qa
+          path: qa-output
+      - run: |
+          cd qa-output
+          sha256sum -c SHA256SUMS
+          echo 'Owner-only pilot: native and recovery tests passed. Live Google authorization and sync still require fictional-data testing. No production release.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sheets-pilot-tested-apk
+          path: qa-output/
+          retention-days: 7
+          if-no-files-found: error
