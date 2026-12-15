@@ -2,6 +2,7 @@ import {Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import {defaultReminder,validPreference,reminderPlan,localReminderTime,type ReminderPreference} from '../domain/reminders';
+import {paymentAlert} from '../domain/alerts';
 import {today} from '../domain/ledger';
 import type {Snapshot} from './ledger';
 
@@ -45,4 +46,19 @@ export const saveReminderPreference=(data:Snapshot,p:ReminderPreference)=>serial
  if(p.enabled&&!await permission(true))throw new Error('Notification permission is off. Enable notifications in device settings.');
  await SecureStore.setItemAsync(setting,JSON.stringify(p));
  return reconcile(data,p);
+});
+
+// Only invoked after a successful locally committed payment and ledger refresh.
+// Mark before delivery to avoid duplicate notifications after idempotent retries.
+// A failed OS delivery never changes the ledger or the saved receipt.
+export const notifyRecordedPayment=(data:Snapshot,id:number)=>serial(async()=>{
+ const p=await readReminderPreference();if(!p.enabled||p.paymentAlerts!==true||!await permission(false))return;
+ const payment=data.payments.find(x=>x.id===id&&x.kind==='regular'&&!x.reversed_on);
+ const debt=payment?data.debts.find(d=>d.id===payment.debt_id):undefined;
+ if(!debt)return;
+ const key='utang.payment-alert.last.v1';const previous=Number(await SecureStore.getItemAsync(key)??0);
+ if(!Number.isSafeInteger(id)||id<=0||Number.isSafeInteger(previous)&&id<=previous)return;
+ await SecureStore.setItemAsync(key,String(id));
+ const notice=paymentAlert(debt.customer_name,debt.balance,p.named);
+ await Notifications.scheduleNotificationAsync({content:{...notice,sound:'default',data:{kind:'utang-payment',paymentId:id}},trigger:null});
 });

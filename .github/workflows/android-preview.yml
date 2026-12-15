@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           test "$(git hash-object assets/icon.png)" = ca47232b34716cf7f9968b2e339679c31c11959e
           test "$(git hash-object assets/brand-mark.png)" = aa142f030ced377f7055df9758199b02446607ce
-          node -e "const e=require('./app.json').expo;if(e.version!=='0.34.0'||e.android.versionCode!==34||e.icon!=='./assets/icon.png'||e.android.adaptiveIcon.foregroundImage!=='./assets/brand-mark.png')process.exit(1)"
+          node -e "const e=require('./app.json').expo;if(e.version!=='0.35.0'||e.android.versionCode!==35||e.icon!=='./assets/icon.png'||e.android.adaptiveIcon.foregroundImage!=='./assets/brand-mark.png')process.exit(1)"
       - name: Isolate test app from production
         run: |
           node -e "const fs=require('fs');const p=require('./app.json');p.expo.android.package += '.qa';p.expo.name += ' QA';fs.writeFileSync('app.json',JSON.stringify(p,null,2));"
@@ -70,8 +70,8 @@ jobs:
           aapt="$(dirname "$signer")/aapt"
           "$aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
           grep -Fq "package: name='com.donnelsimbajon.utangtracker.qa'" "$RUNNER_TEMP/apk-badging.txt"
-          grep -Fq "versionName='0.34.0'" "$RUNNER_TEMP/apk-badging.txt"
-          grep -Fq "versionCode='34'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "versionName='0.35.0'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "versionCode='35'" "$RUNNER_TEMP/apk-badging.txt"
           for abi in armeabi-v7a arm64-v8a x86 x86_64; do
             unzip -Z1 "$apk" | grep -E "^lib/$abi/[^/]+\.so$" > /dev/null
           done
@@ -81,7 +81,7 @@ jobs:
           cp "$apk" qa-output/utang-tracker-QA.apk
           cp "$RUNNER_TEMP/apk-badging.txt" qa-output/APK-METADATA.txt
           cp "$RUNNER_TEMP/apk-signature.txt" qa-output/APK-SIGNATURE.txt
-          printf 'Commit: %s\nVersion: 0.34.0\nAPK bytes: %s\n' "$GITHUB_SHA" "$(stat -c %s "$apk")" > qa-output/BUILD-INFO.txt
+          printf 'Commit: %s\nVersion: 0.35.0\nAPK bytes: %s\n' "$GITHUB_SHA" "$(stat -c %s "$apk")" > qa-output/BUILD-INFO.txt
           (cd qa-output && sha256sum utang-tracker-QA.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
@@ -222,6 +222,6 @@ jobs:
         run: |
           set -euo pipefail
           (cd qa-output && sha256sum -c SHA256SUMS)
-          tag="qa-phase37-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker 0.34.0 — Android QA release candidate" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation, first welcome, empty dashboard and welcome persistence after relaunch, offline customer/debt/payment recording, persisted balance, customer search/profile and partial-payment collection filter, daily item debt, missed-payment catch-up, cancelled confirmation, promised-payment queue and dark/large-text navigation checked. Separate Android emulator encrypted export and restoration, wrong passphrase, tampering and nonempty guard checked. Not production signed; physical-device recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt qa-output/APK-SIGNATURE.txt qa-output/BUILD-INFO.txt
+          tag="qa-phase39-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Utang Tracker 0.35.0 — Android QA release candidate" --notes "Standalone test APK. ZIP integrity, signature, native ABI contents and Android 16 emulator installation, first welcome, empty dashboard and welcome persistence after relaunch, offline customer/debt/payment recording, persisted balance, customer search/profile and partial-payment collection filter, daily item debt, missed-payment catch-up, cancelled confirmation, promised-payment queue and dark/large-text navigation checked. Separate Android emulator encrypted export and restoration, wrong passphrase, tampering and nonempty guard checked. Not production signed; physical-device recovery and notification QA are pending. Use fictional records only. Existing QA builds may use different signing certificates. Do not uninstall an existing ledger without a verified backup." qa-output/utang-tracker-QA.apk qa-output/SHA256SUMS qa-output/APK-METADATA.txt qa-output/APK-SIGNATURE.txt qa-output/BUILD-INFO.txt
           printf 'Direct APK: https://github.com/%s/releases/download/%s/utang-tracker-QA.apk\n' "$GH_REPO" "$tag" >> "$GITHUB_STEP_SUMMARY"
