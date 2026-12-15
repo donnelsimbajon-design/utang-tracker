@@ -65,14 +65,28 @@ def restart():
     adb("shell","am","start","-W","-n",package+"/.MainActivity")
     time.sleep(10)
     exists("Business overview")
-def open_customer(name):
+def select_customer_result(name,expected_balance=None):
+    # A matching row may be below the fold at 130% font scale. Keep searching
+    # the real rendered list; never bypass a missing customer or balance.
+    for direction,count in [("up",4),("down",10)]:
+        for _ in range(count):
+            root=dump()
+            node=next((n for n in root.iter("node") if visible(n) and n.get("clickable")=="true" and n.get("content-desc","").startswith(name+",")),None)
+            if node is not None:
+                if expected_balance is not None:
+                    assert expected_balance in node.get("content-desc",""),"Customer row has incorrect balance: "+node.get("content-desc","")
+                x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
+                adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
+                time.sleep(1)
+                find("Remaining balance")
+                return
+            swipe(direction)
+    shot("missing-customer-result-"+re.sub(r"[^a-zA-Z0-9]","_",name)[:50])
+    raise AssertionError("Customer search result not reachable: "+name)
+def open_customer(name,expected_balance=None):
     tap("Customers",False)
     enter("Search customers",name,True)
-    node=next(n for n in dump().iter("node") if n.get("content-desc","").startswith(name+","))
-    x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
-    adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
-    time.sleep(1)
-    find("Remaining balance")
+    select_customer_result(name,expected_balance)
 def expect(label):
     find(label)
     shot("assert-"+re.sub(r"[^a-zA-Z0-9]","_",label)[:65])
@@ -160,8 +174,8 @@ try:
     adb("shell","settings","put","system","font_scale","1.3")
     restart()
     shot("dark-large-home")
-    open_customer("QA Daily Customer")
-    assert money_seen("850.00")
+    open_customer("QA Daily Customer","850.00")
+    find("₱850.00")
     shot("dark-large-profile")
     # Return to normal font before the additional v34 navigation and full payment test.
     adb("shell","settings","put","system","font_scale","1.0")
@@ -175,10 +189,7 @@ try:
         tap("Back to ledger",False)
         tap("Record a payment")
         enter("Search customers","QA Daily Customer",True)
-        node=next(n for n in dump().iter("node") if visible(n) and n.get("content-desc","").startswith("QA Daily Customer,"))
-        x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
-        adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
-        time.sleep(1)
+        select_customer_result("QA Daily Customer","850.00")
         tap("Record hulog")
         enter("Amount received (PHP)","850",True)
         tap("Review payment")
@@ -189,7 +200,7 @@ try:
         shot("full-payment-receipt")
         tap("Done — back to ledger")
         restart()
-        open_customer("QA Daily Customer")
+        open_customer("QA Daily Customer","0.00")
         find("₱0.00")
         shot("fully-paid-after-restart")
     print("Extended native acceptance passed: daily item, catch-up, cancellation, persisted receipt, promised-date queue, dark/large-text navigation.")

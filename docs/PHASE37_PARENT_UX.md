@@ -13,3 +13,6 @@
 
 ### Additional journey changes
 - Quick actions now prioritize Add Utang, Add Customer, Record Payment, and View Customers. Calendar and Reports remain available as shortcuts. Payment amount starts blank to avoid unintended amounts. A debt must be explicitly confirmed with customer, original amount, down payment and remaining balance before saving. Tests retain compatibility with older APKs and add More navigation, full payment and restart checks for v0.34.0. These are test definitions, not results.
+
+## Android 16 follow-up — 15 December 2026
+Run 49300274931 installed and launched successfully; offline smoke passed. The extended test stopped at customer search with font scale 1.3 (StopIteration when a matching row was not present in the first UI hierarchy). The customer-list filter controls now collapse by default and when searching, retaining current filters and exposing a labeled expandable control. Native tests locate the real accessible row by scrolling and assert expected balances before opening it. This is a corrective hypothesis, not a verified pass; all native and recovery gates still required. No schema or ledger changes.
