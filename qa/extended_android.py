@@ -191,6 +191,11 @@ try:
             shot("phase39-alert-center")
             tap("Notification settings")
             expect("Collection reminders")
+            adb("shell","pm","grant",package,"android.permission.POST_NOTIFICATIONS")
+            tap("Enable collection reminders")
+            tap("Payment saved & fully paid alerts")
+            tap("Save reminder settings")
+            expect("Collection reminders")
             tap("Back to ledger",False)
             restart()
         tap("More tools",False)
@@ -207,6 +212,16 @@ try:
         exists("Digital resibo")
         find("₱0.00")
         shot("full-payment-receipt")
+        if int(version_match.group(1))>=35:
+            delivered=False
+            for _ in range(10):
+                state=adb("shell","dumpsys","notification","--noredact").decode(errors="replace")
+                if any(package in block and "Utang fully paid" in block for block in state.split("NotificationRecord(")):
+                    delivered=True
+                    break
+                time.sleep(2)
+            assert delivered,"No fully paid phone alert found for this app"
+            shot("phase39-payment-alert")
         tap("Done — back to ledger")
         restart()
         open_customer("QA Daily Customer","0.00")

@@ -1,0 +1,3 @@
+const test=require('node:test');const assert=require('node:assert/strict');const {interestQuote}=require('../.test-build/interestQuote.js');
+test('flat whole-term interest quote gives principal, potential gross interest and total',()=>{assert.deepEqual(interestQuote('1000','5'),{principal:100000,interest:5000,total:105000});assert.deepEqual(interestQuote('1000','0'),{principal:100000,interest:0,total:100000});assert.deepEqual(interestQuote('10.01','2.5'),{principal:1001,interest:25,total:1026});});
+test('quote rejects negative, invalid, zero principal and overflow',()=>{for(const [p,r] of [['100','-1'],['100','1.234'],['0','5'],['abc','5'],['100000000','1']])assert.throws(()=>interestQuote(p,r));});

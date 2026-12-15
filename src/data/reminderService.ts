@@ -60,5 +60,5 @@ export const notifyRecordedPayment=(data:Snapshot,id:number)=>serial(async()=>{
  if(!Number.isSafeInteger(id)||id<=0||Number.isSafeInteger(previous)&&id<=previous)return;
  await SecureStore.setItemAsync(key,String(id));
  const notice=paymentAlert(debt.customer_name,debt.balance,p.named);
- await Notifications.scheduleNotificationAsync({content:{...notice,sound:'default',data:{kind:'utang-payment',paymentId:id}},trigger:null});
+ await Notifications.scheduleNotificationAsync({content:{...notice,sound:'default',data:{kind:'utang-payment',paymentId:id}},trigger:Platform.OS==='android'?{channelId:channel}:null});
 });
