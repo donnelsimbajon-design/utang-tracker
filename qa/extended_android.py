@@ -184,6 +184,15 @@ try:
     package_info=adb("shell","dumpsys","package",package).decode()
     version_match=re.search(r"\bversionCode=(\d+)\b",package_info)
     if os.environ.get("PARENT_UX_EXTRA_QA")=="1" and version_match and int(version_match.group(1))>=34:
+        if int(version_match.group(1))>=35:
+            tap("Notifications",False)
+            expect("Notifications")
+            expect("All due now · 2")
+            shot("phase39-alert-center")
+            tap("Notification settings")
+            expect("Collection reminders")
+            tap("Back to ledger",False)
+            restart()
         tap("More tools",False)
         expect("Settings & tools")
         tap("Back to ledger",False)
