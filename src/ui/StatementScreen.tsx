@@ -1,16 +1,18 @@
 import React,{useRef,useState} from 'react';
-import {Alert,Pressable,Share,StyleSheet,Text,View} from 'react-native';
+import {Alert,Linking,Pressable,Share,StyleSheet,Text,View} from 'react-native';
 import {captureRef} from 'react-native-view-shot';
 import {statementText,type Statement} from '../domain/statements';
 import {statementHtml} from '../domain/statementDocument';
 import {sharePdf,printDocument,sharePng} from '../data/statementExport';
+import {barangayMapUrl} from '../domain/butuan';
+import {dailyLabel} from '../domain/dailyCollectionStatus';
 import {peso} from '../domain/ledger';
 import {Avatar,Icon,Progress,Shortcut} from './Brand';
 import {PaymentInsights} from './PaymentInsights';
 import {outcomeLabels,type Visit} from '../domain/visits';
 import {useAppearance,useStyles,type Palette,space as sp,radius as r,touch} from './theme';
-type Props={statement:Statement;latestVisit?:Visit;onDebt:(id:number)=>void;onPay:(id:number)=>void;onAdd:()=>void;onEdit:()=>void;onVisit:()=>void;onReceipt:(id:number)=>void;onBusy:(value:boolean)=>void};
-export function StatementScreen({statement:s,latestVisit,onDebt,onPay,onAdd,onEdit,onVisit,onReceipt,onBusy}:Props){
+type Props={statement:Statement;latestVisit?:Visit;onDebt:(id:number)=>void;onPay:(id:number)=>void;onQuickPay:(id:number)=>void;onAdd:()=>void;onEdit:()=>void;onVisit:()=>void;onReceipt:(id:number)=>void;onBusy:(value:boolean)=>void};
+export function StatementScreen({statement:s,latestVisit,onDebt,onPay,onQuickPay,onAdd,onEdit,onVisit,onReceipt,onBusy}:Props){
  const c=useAppearance().palette;const styles=useStyles(makeStyles);
  const [limit,setLimit]=useState(20),[debtLimit,setDebtLimit]=useState(20),[busy,setBusy]=useState(false),[error,setError]=useState(''),[showInsights,setShowInsights]=useState(false);
  const locked=useRef(false),summary=useRef<View>(null);
@@ -22,10 +24,12 @@ export function StatementScreen({statement:s,latestVisit,onDebt,onPay,onAdd,onEd
   }catch(e){setError(e instanceof Error?e.message:'Unable to export. Try again.');}finally{locked.current=false;setBusy(false);onBusy(false);}
  })();}}]);};
  const action=(label:string,fn:()=>void,primary=false)=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:busy}} disabled={busy} onPress={fn} style={({pressed})=>[styles.action,primary&&styles.primary,pressed&&{opacity:.75},busy&&{opacity:.5}]}><Text style={[styles.actionLabel,primary&&{color:c.onPrimary}]}>{label}</Text></Pressable>;
- const open=s.entries.filter(d=>d.balance>0);
+ const open=s.entries.filter(d=>d.balance>0);const map=barangayMapUrl(s.customer.collection_group);
  return <View style={styles.wrap}>
   <View style={styles.profile}><Avatar name={s.customer.name}/><View style={{flex:1,gap:4}}><Text accessibilityRole="header" style={styles.heading}>{s.customer.name}</Text><Text style={styles.muted}>Customer #{s.customer.id} · {s.active} active utang</Text></View></View>
   {open.length===1?action('Record hulog',()=>onPay(open[0]!.id),true):open.length>1?<View style={styles.card}><Text style={styles.title}>Choose an utang to record hulog</Text>{open.map(d=><React.Fragment key={d.id}>{action("Record hulog for #"+d.id+" · "+peso(d.balance),()=>onPay(d.id),true)}</React.Fragment>)}</View>:action('Add utang',onAdd,true)}
+  {s.daily&&<View style={styles.card}><Text style={styles.title}>{dailyLabel(s.daily)}</Text><Text style={styles.body}>Scheduled today · {peso(s.daily.scheduled)}</Text><Text style={styles.body}>Hulog received today · {peso(s.daily.received)}</Text><Text style={styles.body}>Applied to today's installment · {peso(s.daily.applied)}</Text><Text style={styles.warning}>Kulang today · {peso(s.daily.short)} · Previous unpaid {peso(s.daily.arrears)}</Text>{open.length===1&&open[0]!.dueNow>0&&action('Pay all due now · '+peso(open[0]!.dueNow),()=>onQuickPay(open[0]!.id),true)}<Text style={styles.muted}>Payment applies to oldest unpaid installments first. Review the actual received amount before saving.</Text></View>}
+  {map&&<View style={styles.card}><Text style={styles.title}>{s.customer.collection_group}</Text><Text style={styles.muted}>Barangay area only, not an exact home address.</Text>{action('Open barangay map',()=>Alert.alert('Open external map?','Only the barangay name and city will be sent to the map service, not the customer name or ledger.',[{text:'Cancel',style:'cancel'},{text:'Open map',onPress:()=>void Linking.openURL(map).catch(()=>setError('Unable to open map.'))}]))}</View>}
   <View ref={summary} collapsable={false} style={styles.summary}><Text style={styles.brand}>UTANG TRACKER · BALANCE SUMMARY</Text><Text style={styles.body}>{s.customer.name} · #{s.customer.id}</Text><Text style={styles.muted}>As of {s.day}</Text><Text style={styles.muted}>Remaining balance</Text><Text style={styles.amount}>{peso(s.balance)}</Text><Progress paid={s.paid} total={s.total}/><View style={styles.rule}/><View style={styles.metrics}><View style={styles.metric}><Text style={styles.muted}>Original amount</Text><Text style={styles.value}>{peso(s.total)}</Text></View><View style={styles.metric}><Text style={styles.muted}>Total paid</Text><Text style={styles.value}>{peso(s.paid)}</Text></View></View><Text style={styles.body}>Due now · {peso(s.dueNow)}</Text><Text style={styles.body}>Next future due · {s.nextDate?s.nextDate+' · '+peso(s.nextAmount):'None'}</Text><Text style={styles.muted}>Summary only. Personal ledger, not a tax receipt.</Text></View>
 
   <View style={styles.card}><Text style={styles.title}>Share or print</Text><Text style={styles.muted}>PDF and print include complete payment history. Picture contains only the balance summary above.</Text><View style={styles.metrics}>{action('Share PDF',()=>run('pdf'),true)}{action('Share picture',()=>run('image'))}{action('Print statement',()=>run('print'))}{action('Share text',()=>run('text'))}</View>{busy&&<Text style={styles.muted}>Preparing your record…</Text>}{error?<Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>:null}</View>

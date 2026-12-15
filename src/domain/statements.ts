@@ -1,4 +1,5 @@
 import {peso,validDate} from './ledger';
+import {dailyCollectionStatus} from './dailyCollectionStatus';
 import {paymentFacts} from './analytics';
 type Customer={id:number;name:string;collection_group:string};
 type Debt={id:number;customer_id:number;description:string;total:number;paid:number;balance:number;frequency?:string};
@@ -18,7 +19,7 @@ export function customerStatement(customer:Customer,debts:Debt[],payments:Paymen
  const nextDate=entries.reduce<string|null>((date,d)=>d.nextDue&&(date===null||d.nextDue<date)?d.nextDue:date,null);
  const nextAmount=entries.filter(d=>nextDate!==null&&d.nextDue===nextDate).reduce((n,d)=>n+d.nextAmount,0);
  const insightDues=dues.filter(d=>ids.has(d.debtId)).map(d=>({debtId:d.debtId,dueDate:d.dueDate,amount:d.amount}));
- return {customer,day,entries,history,insightDues,dueNow,nextDate,nextAmount,facts:paymentFacts(history,dues.filter(d=>ids.has(d.debtId)).map(d=>({...d,amount:d.amount??d.balance})),day),total:records.reduce((n,d)=>n+d.total,0),paid:records.reduce((n,d)=>n+d.paid,0),balance:records.reduce((n,d)=>n+d.balance,0),active:records.filter(d=>d.balance>0).length};
+ return {daily:dailyCollectionStatus(records,dues.map(d=>({...d,amount:d.amount??d.balance})),history,day).byCustomer.get(customer.id),customer,day,entries,history,insightDues,dueNow,nextDate,nextAmount,facts:paymentFacts(history,dues.filter(d=>ids.has(d.debtId)).map(d=>({...d,amount:d.amount??d.balance})),day),total:records.reduce((n,d)=>n+d.total,0),paid:records.reduce((n,d)=>n+d.paid,0),balance:records.reduce((n,d)=>n+d.balance,0),active:records.filter(d=>d.balance>0).length};
 }
 export type Statement=ReturnType<typeof customerStatement>;
 export function statementText(s:Statement){

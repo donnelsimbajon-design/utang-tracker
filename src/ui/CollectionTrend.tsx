@@ -1,0 +1,14 @@
+import React,{useMemo,useState} from 'react';
+import {Pressable,Text,View,StyleSheet} from 'react-native';
+import Svg,{Line,Rect,Polyline,Circle} from 'react-native-svg';
+import {collectionAnalytics} from '../domain/analytics';
+import {peso} from '../domain/ledger';
+import type {Snapshot} from '../data/ledger';
+import {useAppearance,useStyles,type Palette,space as sp,radius as r} from './theme';
+export function CollectionTrend({data,day}:{data:Snapshot;day:string}){
+ const c=useAppearance().palette,s=useStyles(styles),[kind,setKind]=useState<'bar'|'line'>('bar');
+ const a=useMemo(()=>collectionAnalytics(data.payments,data.collections,data.debts,day,7),[data,day]);
+ const max=Math.max(1,...a.days.map(d=>d.total)),points=a.days.map((d,i)=>({x:24+i*44,y:122-100*d.total/max,...d}));
+ return <View style={s.card}><Text style={s.title}>Collections · last 7 days</Text><Text style={s.amount}>{peso(a.total)}</Text><Text style={s.body}>Actual valid receipts · {a.start} to {a.day}</Text><View style={s.row}>{(['bar','line'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:kind===k}} onPress={()=>setKind(k)} style={[s.toggle,kind===k&&{backgroundColor:c.primary}]}><Text style={[s.label,kind===k&&{color:c.onPrimary}]}>{k==='bar'?'Bar chart':'Line chart'}</Text></Pressable>)}</View><Svg width="100%" height={155} viewBox="0 0 312 150" accessible={false}><Line x1="8" y1="122" x2="304" y2="122" stroke={c.border}/>{kind==='bar'?points.map(p=><Rect key={p.date} x={p.x-11} y={p.y} width={22} height={122-p.y} rx={5} fill={c.primary}/>):<><Polyline points={points.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke={c.primary} strokeWidth={3}/>{points.map(p=><Circle key={p.date} cx={p.x} cy={p.y} r={4} fill={c.primary}/>)}</>}</Svg><View style={s.axis}>{points.map(p=><Text key={p.date} style={s.small}>{p.date.slice(-2)}</Text>)}</View><Text style={s.body}>Day of month · recorded receipts, including down payments, not profit.</Text>{a.days.map(d=><View key={d.date} style={s.row}><Text style={s.body}>{d.date}</Text><Text style={s.label}>{peso(d.total)}</Text></View>)}</View>;
+}
+const styles=(c:Palette)=>StyleSheet.create({card:{backgroundColor:c.surface,borderRadius:r.card,borderWidth:1,borderColor:c.border,padding:sp.md,gap:sp.sm},title:{fontSize:20,fontWeight:'700',color:c.text},amount:{fontSize:26,fontWeight:'700',color:c.text,fontVariant:['tabular-nums']},body:{fontSize:14,color:c.secondary},label:{fontSize:16,fontWeight:'600',color:c.text},row:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:sp.sm},toggle:{flexGrow:1,minHeight:48,borderRadius:22,backgroundColor:c.soft,alignItems:'center',justifyContent:'center',padding:sp.sm},axis:{flexDirection:'row',justifyContent:'space-between',paddingHorizontal:sp.sm},small:{fontSize:12,color:c.secondary}});
