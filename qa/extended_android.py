@@ -98,9 +98,17 @@ try:
     restart()
     today=date.fromisoformat(adb("shell","date","+%F").decode().strip())
     start=(today-timedelta(days=2)).isoformat()
+    package_info=adb("shell","dumpsys","package",package).decode()
+    version_match=re.search(r"\bversionCode=(\d+)\b",package_info)
+    phase40=bool(version_match and int(version_match.group(1))>=36)
     tap("Customers",False)
     tap("+ Add customer")
     enter("Customer name","QA Daily Customer")
+    if phase40:
+        enter("Contact (optional)","09171234567")
+        tap("Choose Butuan barangay")
+        enter("Search barangays","Libertad")
+        tap("Libertad")
     tap("Save customer")
     tap("OK",False)
     open_customer("QA Daily Customer")
@@ -151,6 +159,15 @@ try:
     restart()
     open_customer("QA Daily Customer")
     assert money_seen("850.00"),"Catch-up did not persist"
+    if phase40:
+        expect("Scheduled today · ₱100.00")
+        expect("Kulang today · ₱100.00 · Previous unpaid ₱50.00")
+        tap("Pay all due now · ₱150.00")
+        expect("Still due now · ₱0.00")
+        tap("Back to ledger",False)
+        restart()
+        open_customer("QA Daily Customer")
+        assert money_seen("850.00"),"Cancelled quick-pay form changed balance"
     # Promise for today, without changing any money or installment date.
     tap("Record collection visit")
     tap("Promised to pay")
@@ -227,6 +244,22 @@ try:
         open_customer("QA Daily Customer","0.00")
         find("₱0.00")
         shot("fully-paid-after-restart")
+        if phase40:
+            restart()
+            tap("Utang",False)
+            tap("Paid")
+            expect("QA Daily Item")
+            restart()
+            tap("Customers",False)
+            tap("Bulk customer entry")
+            expect("Bulk customer entry")
+            tap("Choose Butuan barangay")
+            enter("Search barangays","Libertad")
+            tap("Libertad")
+            expect("Fill missing barangays with Libertad")
+            restart()
+            tap("Line chart")
+            shot("phase40-home-line-chart")
     print("Extended native acceptance passed: daily item, catch-up, cancellation, persisted receipt, promised-date queue, dark/large-text navigation.")
 finally:
     try:
