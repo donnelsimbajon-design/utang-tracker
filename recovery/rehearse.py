@@ -79,6 +79,12 @@ def share_export():
     adb("shell","input","keyevent",4)
     wait_text("Choose the copy saved outside this app",seconds=180,scroll=True)
 def select_file(filename,passphrase,mode):
+    if locate(dump(),"Backup action") is not None:
+        tap("Backup action")
+    else:
+        info=adb("shell","dumpsys","package",package).decode()
+        m=re.search(r"\bversionCode=(\d+)\b",info)
+        if m and int(m.group(1))>=36:tap("Backup action")
     tap(mode)
     enter("Backup passphrase",passphrase,True)
     tap("Choose backup file")
@@ -152,6 +158,9 @@ def receiver():
     wait_text("Selected copy verified against your current ledger.",scroll=True)
     verify_preview()
     shot("receiver-canonical-match")
+    info=adb("shell","dumpsys","package",package).decode()
+    m=re.search(r"\bversionCode=(\d+)\b",info)
+    if m and int(m.group(1))>=36:tap("Backup action")
     tap("Restore")
     wait_text("Existing records detected. Restore unavailable.",scroll=True)
     node=find("Choose backup file")

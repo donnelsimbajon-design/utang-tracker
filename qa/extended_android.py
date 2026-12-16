@@ -224,6 +224,11 @@ try:
             restart()
         tap("More tools",False)
         expect("Settings & tools")
+        if phase40:
+            expect("Daily tools")
+            expect("Protection & preferences")
+            tap("Advanced & help")
+            expect("Check ledger consistency")
         tap("Back to ledger",False)
         tap("Record a payment")
         enter("Search customers","QA Daily Customer",True)
