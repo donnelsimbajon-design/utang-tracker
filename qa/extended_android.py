@@ -170,9 +170,13 @@ try:
     if phase40:
         expect("Scheduled today · ₱100.00")
         expect("Kulang today · ₱100.00 · Previous unpaid ₱50.00")
-        tap("Record hulog")
-        tap("Fill payment amount (optional)")
-        tap("All due now")
+        if int(version_match.group(1))>=37:
+            tap("Edit today’s hulog")
+            enter("Amount received (PHP)","300",True)
+        else:
+            tap("Record hulog")
+            tap("Fill payment amount (optional)")
+            tap("All due now")
         expect("Still due now · ₱0.00")
         tap("Back to ledger",False)
         restart()
@@ -238,10 +242,16 @@ try:
         tap("Record a payment")
         enter("Search customers","QA Daily Customer",True)
         select_customer_result("QA Daily Customer","850.00")
-        tap("Record hulog")
-        enter("Amount received (PHP)","850",True)
-        tap("Review payment")
-        exists("Confirm recorded hulog")
+        if int(version_match.group(1))>=37:
+            tap("Edit today’s hulog")
+            enter("Amount received (PHP)","1000",True)
+            tap("Review edit")
+            exists("Confirm edited hulog")
+        else:
+            tap("Record hulog")
+            enter("Amount received (PHP)","850",True)
+            tap("Review payment")
+            exists("Confirm recorded hulog")
         tap("Save payment",False)
         exists("Digital resibo")
         find("₱0.00")

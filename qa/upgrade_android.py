@@ -41,7 +41,7 @@ def version(expected):
 try:
     assert PKG not in adb("shell","pm","list","packages",PKG).decode(),"Refusing to test on an existing installation"
     assert b"Success" in adb("install","inputs/baseline.apk")
-    version(24)
+    version(int(os.environ.get('UTANG_BASELINE_CODE','24')))
     launch()
     tap(exact("Get started"))
     find(exact("Business overview"))
@@ -56,7 +56,7 @@ try:
     adb("shell","am","force-stop",PKG)
     # -r preserves the existing app sandbox and key. No downgrade, clear, or uninstall.
     assert b"Success" in adb("install","-r","inputs/candidate.apk"),"Android refused update"
-    version(26)
+    version(int(os.environ.get('UTANG_CANDIDATE_CODE','26')))
     launch()
     find(exact("Business overview"))
     home=labels(dump())
@@ -72,10 +72,10 @@ try:
     adb("shell","input","keyevent",4)
     time.sleep(1)
     tap(lambda n:n.get("content-desc","").startswith("QA Sample Customer,"))
-    find(exact("Record hulog"))
+    find(exact("Edit today’s hulog" if os.environ.get("UTANG_CANDIDATE_CODE")=="37" else "Record hulog"))
     assert any("850.00" in x for x in labels(dump())),"Customer balance lost"
     shot("after-upgrade-profile")
-    print("PASS: v0.24.0 to v0.26.0 in-place upgrade; original fictional customer, PHP850 balance and welcome state preserved.")
+    print("PASS: in-place upgrade; original fictional customer, PHP850 balance and welcome state preserved.")
 finally:
     try:
         shot("last-screen")

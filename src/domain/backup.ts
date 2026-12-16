@@ -74,7 +74,9 @@ export function validateBackup(input:unknown):Backup{
  for(const r of tables.collection_visits){if(!customers.has(n(r,'customer_id'))||!outcomes.includes(str(r,'outcome') as Outcome))return fail();validateVisit(str(r,'visited_on'),str(r,'outcome') as Outcome,str(r,'follow_up'),str(r,'note'),str(r,'visited_on'));}
  for(const [id,r] of debts){const total=n(r,'total');if((str(r,'kind')==='item'&&(itemSums.get(id)??0)!==total)||(scheduled.get(id)??0)+(down.get(id)??0)!==total||(paid.get(id)??0)>total)return fail();}
  // Keep identical v4 fingerprints for ledgers with no new address fields. v5 is mandatory when addresses exist.
- const hasArchive=root.version===6&&tables.customers.some(c=>c.archived===1);
+ const archivedIds=new Set(tables.customers.filter(c=>c.archived===1).map(c=>n(c,'id')));
+ for(const [id,r] of debts)if(archivedIds.has(n(r,'customer_id'))&&(paid.get(id)??0)<n(r,'total'))return fail();
+ const hasArchive=root.version===6&&archivedIds.size>0;
  if(hasArchive)return {format:'utang-ledger',version:6,tables};
  if(root.version===6)tables.customers=tables.customers.map(({archived,...row})=>row);
  const hasAddress=(root.version===5||root.version===6)&&tables.customers.some(c=>c.purok||c.street);
