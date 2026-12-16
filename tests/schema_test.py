@@ -123,6 +123,20 @@ class SchemaTest(unittest.TestCase):
             self.assertEqual(old.execute('SELECT balance FROM debt_balances').fetchone()[0],85000)
             self.assertEqual(old.execute('SELECT COUNT(*) FROM payment_intents').fetchone()[0],0)
         finally:old.close()
+    def test_migration10_preserves_v9_customer_and_balance(self):
+        old=sqlite3.connect(':memory:')
+        try:
+            old.execute('PRAGMA foreign_keys=ON')
+            scripts=(pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')
+            for i in range(1,17,2):old.executescript(scripts[i])
+            old.execute("INSERT INTO customers(id,name,contact,created_at,collection_group) VALUES(1,'QA','09171234567','2026-12-08','Libertad')")
+            old.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','QA',100000,'2026-12-08')")
+            old.execute("INSERT INTO payments(debt_id,amount,paid_on,kind,created_at) VALUES(1,9000,'2026-12-08','regular','2026-12-08')")
+            old.executescript(scripts[17])
+            self.assertEqual(old.execute('PRAGMA user_version').fetchone()[0],10)
+            self.assertEqual(old.execute('SELECT name,contact,collection_group,purok,street FROM customers').fetchone(),('QA','09171234567','Libertad','',''))
+            self.assertEqual(old.execute('SELECT balance FROM debt_balances').fetchone()[0],91000)
+        finally:old.close()
     def tearDown(self): self.db.close()
 
 if __name__=='__main__': unittest.main(verbosity=2)

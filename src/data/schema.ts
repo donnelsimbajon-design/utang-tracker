@@ -86,4 +86,8 @@ PRAGMA user_version=9;
 `;
 
 // Optional local address fields. Preserve every existing customer and financial row.
-export const migration10 = `\nALTER TABLE customers ADD COLUMN purok TEXT NOT NULL DEFAULT '';\nALTER TABLE customers ADD COLUMN street TEXT NOT NULL DEFAULT '';\nPRAGMA user_version=10;\n`;
+export const migration10 = `
+ALTER TABLE customers ADD COLUMN purok TEXT NOT NULL DEFAULT '';
+ALTER TABLE customers ADD COLUMN street TEXT NOT NULL DEFAULT '';
+PRAGMA user_version=10;
+`;

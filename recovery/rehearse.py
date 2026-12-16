@@ -153,6 +153,18 @@ def receiver():
     restart()
     assert money_seen("1,700.00"),"Restored total differs"
     shot("receiver-dashboard")
+    info=adb("shell","dumpsys","package",package).decode()
+    m=re.search(r"\bversionCode=(\d+)\b",info)
+    if m and int(m.group(1))>=36:
+        tap("Customers",False)
+        enter("Search customers","QA Daily Customer",True)
+        customer=next((n for n in dump().iter("node") if visible(n) and n.get("content-desc","").startswith("QA Daily Customer,")),None)
+        assert customer is not None and "850.00" in customer.get("content-desc",""),"Restored customer balance not found"
+        touch_node(customer)
+        find("Purok 1 · Sample Street")
+        find("Remaining balance")
+        assert money_seen("850.00"),"Restored customer balance differs"
+        shot("receiver-customer-address-and-balance")
     backup()
     select_file("qa-recovery.utang",PASS,"Verify")
     wait_text("Selected copy verified against your current ledger.",scroll=True)
