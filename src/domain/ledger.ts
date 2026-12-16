@@ -20,8 +20,9 @@ export function validDate(s: string): Date {
   if (!Number.isFinite(+d) || d.toISOString().slice(0,10) !== s || s < '1900-01-01' || s > '9999-12-31') throw new Error('Invalid date.');
   return d;
 }
-export function today(): string {
-  const d = new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+// Philippine calendar dates are independent of the device's configured time zone.
+export function today(now:Date=new Date()): string {
+  return new Date(now.getTime()+8*60*60*1000).toISOString().slice(0,10);
 }
 export function dueAt(first: string, f: Frequency, index: number): string {
   const d = validDate(first);
