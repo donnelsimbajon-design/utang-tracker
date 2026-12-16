@@ -253,6 +253,7 @@ try:
             expect("QA Daily Item")
             restart()
             tap("Customers",False)
+            tap("Customer tools")
             tap("Bulk customer entry")
             expect("Bulk customer entry")
             tap("Choose Butuan barangay")
