@@ -50,7 +50,7 @@ export const addDebt=(v:NewDebt)=>serial(async d=>{
     if(v.down)await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,created_at) VALUES(?,?,?,?,?)',id,v.down,date,'down',new Date().toISOString());
   });
 });
-export const recordPayment=(id:number,amount:number,date:string,note:string,token:string)=>serial(async d=>{
+export const recordPayment=(id:number,amount:number,date:string,note:string,token:string,replacePaymentId?:number)=>serial(async d=>{
   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(token))throw new Error('Invalid payment confirmation. Review again.');
   const cleanNote=boundedText(note,'Payment note',textLimits.storedNote);
   assertMoney(amount);validDate(date);if(!amount)throw new Error('Enter a positive payment.');
@@ -61,7 +61,20 @@ export const recordPayment=(id:number,amount:number,date:string,note:string,toke
     if(await d.getFirstAsync('SELECT payment_id FROM payment_intents WHERE acknowledged=0'))throw new Error('A payment was already saved. Review its receipt before recording another hulog.');
     if(date>today())throw new Error('Payment date cannot be in the future.');
     const debt=await d.getFirstAsync<Debt>('SELECT * FROM debt_balances WHERE id=?',id);
-    if(!debt||amount>debt.balance||date<debt.created_on)throw new Error('Invalid payment date or amount exceeds remaining balance.');
+    if(!debt||date<debt.created_on)throw new Error('Invalid payment date or debt.');
+    // Enforce one active regular collection per customer per Philippine calendar date.
+    // Historic duplicate rows are never consolidated or deleted automatically.
+    const daily=await d.getAllAsync<{id:number;debt_id:number;amount:number;note:string}>(
+      "SELECT p.id,p.debt_id,p.amount,p.note FROM active_payments p JOIN debts b ON b.id=p.debt_id WHERE b.customer_id=? AND p.paid_on=? AND p.kind='regular' ORDER BY p.id",debt.customer_id,date);
+    if(daily.length>1)throw new Error('Multiple historical hulog entries exist for this date. Review the original receipts and correct them individually before editing.');
+    const existing=daily[0];
+    if(existing&&(existing.id!==replacePaymentId||existing.debt_id!==id))throw new Error('A hulog is already recorded for this customer on this date. Open that payment to edit it instead.');
+    if(replacePaymentId!==undefined&&!existing)throw new Error('The payment changed. Reopen the customer before editing.');
+    if(amount>debt.balance+(existing?.amount??0))throw new Error('Amount exceeds remaining balance.');
+    if(existing){
+      // Preserve the original immutable receipt; reversal and replacement are atomic.
+      await d.runAsync('INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(?,?,?,?)',existing.id,'Edited daily hulog',today(),new Date().toISOString());
+    }
     const result=await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',cleanNote,new Date().toISOString());paymentId=result.lastInsertRowId;
     await d.runAsync('INSERT INTO payment_intents(token,payment_id) VALUES(?,?)',token,paymentId);
   });
