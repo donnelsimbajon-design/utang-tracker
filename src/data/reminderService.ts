@@ -7,7 +7,7 @@ import {paymentAlert} from '../domain/alerts';
 import {today} from '../domain/ledger';
 import type {Snapshot} from './ledger';
 
-const setting='utang.reminders.v1',prefix='utang-due-v1-',channel='collection-reminders-v1';
+const setting='utang.reminders.v1',prefix='utang-due-v1-',channel='collection-reminders-audible-v2';
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 let tail:Promise<unknown>=Promise.resolve();
 function serial<T>(work:()=>Promise<T>):Promise<T>{const next=tail.then(work);tail=next.catch(()=>undefined);return next;}
@@ -15,7 +15,7 @@ export async function readReminderPreference():Promise<ReminderPreference>{
  const raw=await SecureStore.getItemAsync(setting);if(raw===null)return {...defaultReminder};const p:unknown=JSON.parse(raw);if(!validPreference(p))throw new Error('Invalid saved reminder settings.');return p;
 }
 async function setupChannel(){
- if(Platform.OS==='android')await Notifications.setNotificationChannelAsync(channel,{name:'Collection reminders',importance:Notifications.AndroidImportance.DEFAULT,lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE,sound:'default'});
+ if(Platform.OS==='android')await Notifications.setNotificationChannelAsync(channel,{name:'Utang collection alerts (sound and vibration)',importance:Notifications.AndroidImportance.HIGH,lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE,sound:'default',enableVibrate:true,vibrationPattern:[0,250,150,250]});
 }
 async function permission(request:boolean){
  await setupChannel();let state=await Notifications.getPermissionsAsync();
@@ -31,12 +31,12 @@ async function reconcile(data:Snapshot,p:ReminderPreference){
  let kept=0;
  for(const n of existing){
   const wanted=desired.get(n.identifier);
-  if(wanted&&n.content.body===wanted.body&&n.content.title===wanted.title&&n.content.data?.when===wanted.when&&n.content.data?.kind===(wanted.followCount&&!wanted.dueCount?'utang-followup':'utang-due')){desired.delete(n.identifier);kept++;}
+  if(wanted&&n.content.body===wanted.body&&n.content.title===wanted.title&&n.content.data?.when===wanted.when&&n.content.data?.channelVersion===2&&n.content.data?.kind===(wanted.followCount&&!wanted.dueCount?'utang-followup':'utang-due')){desired.delete(n.identifier);kept++;}
   else await Notifications.cancelScheduledNotificationAsync(n.identifier);
  }
  for(const [identifier,n] of desired){
   if(n.when<=Date.now())continue;
-  await Notifications.scheduleNotificationAsync({identifier,content:{title:n.title,body:n.body,sound:'default',data:{kind:n.followCount&&!n.dueCount?'utang-followup':'utang-due',date:n.date,when:n.when}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(n.when),channelId:channel}});
+  await Notifications.scheduleNotificationAsync({identifier,content:{title:n.title,body:n.body,sound:'default',data:{kind:n.followCount&&!n.dueCount?'utang-followup':'utang-due',date:n.date,when:n.when,channelVersion:2}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(n.when),channelId:channel}});
   kept++;
  }
  return {scheduled:kept,allowed};
