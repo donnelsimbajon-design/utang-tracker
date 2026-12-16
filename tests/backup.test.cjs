@@ -12,3 +12,5 @@ test('visits round trip and reject invalid customer',()=>{const x=sample();x.tab
 
 test('catalog included in backup and older v3 imports without products',()=>{const x=sample();x.tables.products=[{id:1,name:'Rice cooker',unit_price:150000,created_at:'2026-12-10'}];assert.deepEqual(validateBackup(x),x);x.version=3;delete x.tables.products;assert.deepEqual(validateBackup(x).tables.products,[]);});
 test('legacy long text is preserved rather than silently truncated',()=>{const x=sample();x.tables.debts[0].description='é'.repeat(12000);x.tables.debt_items[0].name='x'.repeat(11000);x.tables.payments[1].note='🧾'.repeat(6000);assert.deepEqual(validateBackup(x),x);});
+
+test('v5 addresses survive validation and old backups retain exact v4 shape',()=>{const old=sample(),x=sample();x.version=5;x.tables.customers[0].purok='Purok 1';x.tables.customers[0].street='Sample Street';assert.deepEqual(validateBackup(x),x);assert.deepEqual(validateBackup(old),old);x.tables.customers[0].purok='';x.tables.customers[0].street='';assert.deepEqual(validateBackup(x),old);delete x.tables.customers[0].street;assert.throws(()=>validateBackup(x));});

@@ -1,7 +1,7 @@
 import {peso,validDate} from './ledger';
 import {dailyCollectionStatus} from './dailyCollectionStatus';
 import {paymentFacts} from './analytics';
-type Customer={id:number;name:string;collection_group:string};
+type Customer={id:number;name:string;collection_group:string;purok?:string;street?:string};
 type Debt={id:number;customer_id:number;description:string;total:number;paid:number;balance:number;frequency?:string};
 type Item={debt_id:number;name:string;quantity:number;unit_price:number};
 type Payment={id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';reversed_on:string|null};

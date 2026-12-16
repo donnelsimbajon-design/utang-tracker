@@ -84,3 +84,6 @@ CREATE TABLE payment_intents(token TEXT PRIMARY KEY NOT NULL CHECK(length(token)
 CREATE UNIQUE INDEX one_unacknowledged_payment ON payment_intents(acknowledged) WHERE acknowledged=0;
 PRAGMA user_version=9;
 `;
+
+// Optional local address fields. Preserve every existing customer and financial row.
+export const migration10 = `\nALTER TABLE customers ADD COLUMN purok TEXT NOT NULL DEFAULT '';\nALTER TABLE customers ADD COLUMN street TEXT NOT NULL DEFAULT '';\nPRAGMA user_version=10;\n`;

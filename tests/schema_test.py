@@ -14,10 +14,16 @@ class SchemaTest(unittest.TestCase):
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[11])
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[13])
         self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[15])
+        self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[17])
         self.db.execute("INSERT INTO customers(id,name,contact,created_at) VALUES(1,'Sample','', '2026-12-08')")
         self.db.execute("INSERT INTO debts(id,customer_id,kind,description,total,created_on) VALUES(1,1,'cash','Example',100000,'2026-12-08')")
     def pay(self, amount, kind='regular'):
         self.db.execute("INSERT INTO payments(debt_id,amount,paid_on,kind,created_at) VALUES(1,?,'2026-12-08',?,'2026-12-08')",(amount,kind))
+    def test_address_update_preserves_balance(self):
+        self.pay(10000)
+        self.db.execute("UPDATE customers SET collection_group='Libertad',purok='Purok 1',street='Sample Street' WHERE id=1")
+        self.assertEqual(self.db.execute('SELECT collection_group,purok,street FROM customers').fetchone(),('Libertad','Purok 1','Sample Street'))
+        self.assertEqual(self.db.execute('SELECT balance FROM debt_balances').fetchone()[0],90000)
     def test_balance(self):
         self.pay(20000,'down'); self.pay(30000)
         self.assertEqual(self.db.execute('SELECT paid,regular_paid,balance FROM debt_balances').fetchone(),(50000,30000,50000))
@@ -30,7 +36,7 @@ class SchemaTest(unittest.TestCase):
         self.pay(20000,'down')
         with self.assertRaises(sqlite3.IntegrityError): self.pay(20000,'down')
     def test_schema_version(self):
-        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],9)
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],10)
     def test_reversal_preserves_history_and_reopens_balance(self):
         self.pay(20000,'down'); self.pay(80000)
         self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(2,'Wrong entry','2026-12-09','2026-12-09')")

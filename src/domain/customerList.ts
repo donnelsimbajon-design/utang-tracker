@@ -1,7 +1,7 @@
 import {prepareCustomer,customerMatcher,type SearchEntry} from './customerGroups';
 export const customerFilters=['All','Active','Overdue','Paid','No utang'] as const;
 export type CustomerFilter=typeof customerFilters[number];
-type Customer={id:number;name:string;contact:string;collection_group:string};
+type Customer={id:number;name:string;contact:string;collection_group:string;purok?:string;street?:string};
 type Debt={id:number;customer_id:number;balance:number;total?:number};
 type Due={debtId:number;dueDate:string;balance:number};
 export function customerSummaries(customers:Customer[],debts:Debt[],dues:Due[],day:string){
