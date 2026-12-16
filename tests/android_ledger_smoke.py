@@ -67,6 +67,13 @@ try:
     tap("Create first utang",False)
     enter("Description (optional)","QA Cash")
     enter("Cash amount (PHP)","1000")
+    if locate(dump(),"Payment schedule") is not None:
+        tap("Payment schedule")
+    else:
+        # The new dropdown may be below the current viewport.
+        package_info=adb("shell","dumpsys","package",package).decode()
+        m=re.search(r"\bversionCode=(\d+)\b",package_info)
+        if m and int(m.group(1))>=36:tap("Payment schedule")
     tap("One-time")
     tap("Save utang")
     if locate(dump(),"Confirm utang") is not None:

@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import {openEncryptedLedger,legacyLedgerRetained} from './encryptedDatabase';
+import {loanTotal,loanDescription,loanSchedule} from '../domain/loanTerms';
 import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, validateOrigination, type Frequency, type Item, type Installment} from '../domain/ledger';
 import {schema,migration3,migration4,migration5,migration6,migration7,migration8,migration9} from './schema';
 import {validateVisit,type Visit,type Outcome} from '../domain/visits';
@@ -35,13 +36,14 @@ export const importCustomers=(text:string,expected:number)=>serial(async d=>{
  });
  return added;
 });
-export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency;custom?:Installment[];createdOn?:string};
+export type NewDebt = {customerId:number;kind:'cash'|'item';description:string;cash:number;items:Item[];down:number;installment:number;first:string;frequency:Frequency;custom?:Installment[];createdOn?:string;interestRate?:string;weekdaysOnly?:boolean};
 export const addDebt=(v:NewDebt)=>serial(async d=>{
-  const description=debtDescription(v.description,v.kind,v.items);
-  const total=v.kind==='cash'?v.cash:itemTotal(v.items); const date=validateOrigination(v.createdOn??today(),today()); if(v.frequency!=='custom'&&v.first<date)throw new Error('First due date cannot be before the utang date.');
-  const plan=v.frequency==='custom'?customSchedule(total,v.down,v.custom??[],date):schedule(total,v.down,v.installment,v.first,v.frequency);
+  const terms=loanTotal(v.kind,v.cash,v.items,v.interestRate),total=terms.total;
+  const description=loanDescription(v.description,v.kind,v.items,terms,v.interestRate,v.weekdaysOnly);
+  const date=validateOrigination(v.createdOn??today(),today());
+  const {rows:plan,storageFrequency}=loanSchedule(total,v.down,v.installment,v.first,v.frequency,date,v.custom,v.weekdaysOnly);
   await d.withTransactionAsync(async()=>{
-    const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency,schedule_mode) VALUES(?,?,?,?,?,?,?)',v.customerId,v.kind,description,total,date,v.frequency==='custom'?'once':v.frequency,v.frequency==='custom'?'custom':'standard');
+    const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency,schedule_mode) VALUES(?,?,?,?,?,?,?)',v.customerId,v.kind,description,total,date,storageFrequency==='custom'?'once':storageFrequency,storageFrequency==='custom'?'custom':'standard');
     const id=r.lastInsertRowId;
     if(v.kind==='item')for(const i of v.items)await d.runAsync('INSERT INTO debt_items(debt_id,name,quantity,unit_price) VALUES(?,?,?,?)',id,i.name.trim(),i.quantity,i.price);
     for(const i of plan)await d.runAsync('INSERT INTO installments(debt_id,due_date,amount) VALUES(?,?,?)',id,i.dueDate,i.amount);

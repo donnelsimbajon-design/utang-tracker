@@ -119,6 +119,7 @@ try:
     enter("Unit price (PHP)","1000")
     tap("Add item")
     enter("Utang date",start,True)
+    if phase40:tap("Payment schedule")
     tap("Daily")
     enter("Payment per period (PHP)","100")
     enter("First due date",start,True)
@@ -169,6 +170,7 @@ try:
         open_customer("QA Daily Customer")
         assert money_seen("850.00"),"Cancelled quick-pay form changed balance"
     # Promise for today, without changing any money or installment date.
+    if phase40:tap("More actions")
     tap("Record collection visit")
     tap("Promised to pay")
     enter("Promised payment date",today.isoformat(),True)
