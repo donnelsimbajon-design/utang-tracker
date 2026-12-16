@@ -83,3 +83,8 @@ export function customSchedule(total:number,down:number,rows:Installment[],creat
 }
 
 export function validateOrigination(createdOn:string,asOf:string){validDate(createdOn);validDate(asOf);if(createdOn>asOf)throw new Error('Utang date cannot be in the future.');return createdOn;}
+
+// One tap uses the configured installment, capped at actual due and remaining balance.
+export function quickInstallmentAmount(rows:readonly {dueDate:string;amount:number;balance:number}[],day:string,remaining:number){
+ validDate(day);assertMoney(remaining);const due=rows.filter(r=>r.dueDate<=day&&r.balance>0).slice().sort((a,b)=>a.dueDate.localeCompare(b.dueDate));const target=due.find(r=>r.dueDate===day)??due[0];return target?Math.min(target.amount,remaining,due.reduce((n,r)=>n+r.balance,0)):0;
+}

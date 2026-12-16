@@ -167,7 +167,7 @@ try:
     day=(datetime.fromtimestamp(int(adb("shell","date","+%s").decode().strip()),timezone.utc)+timedelta(hours=8)).date()
     midnight=datetime(day.year,day.month,day.day,16,tzinfo=timezone.utc)
     try:
-        set_clock(midnight-timedelta(seconds=20))
+        set_clock(midnight-timedelta(minutes=3))
         restart()
         utang_search("Gate Daily")
         find("No records found")
