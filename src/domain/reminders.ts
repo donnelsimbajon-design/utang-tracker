@@ -1,14 +1,14 @@
 import {validDate} from './ledger';
 import {addDays} from './calendar';
 import {latestVisits,type Visit} from './visits';
-export type ReminderPreference={enabled:boolean;named:boolean;hour:number;minute:number;scheduled?:boolean;overdue?:boolean;promises?:boolean;repeatUnpaid?:boolean;paymentAlerts?:boolean};
-export const defaultReminder:ReminderPreference={enabled:false,named:false,hour:8,minute:0,scheduled:true,overdue:true,promises:true,repeatUnpaid:false,paymentAlerts:false};
+export type ReminderPreference={enabled:boolean;named:boolean;hour:number;minute:number;scheduled?:boolean;overdue?:boolean;promises?:boolean;repeatUnpaid?:boolean;paymentAlerts?:boolean;visitAlerts?:boolean};
+export const defaultReminder:ReminderPreference={enabled:false,named:false,hour:8,minute:0,scheduled:true,overdue:true,promises:true,repeatUnpaid:false,paymentAlerts:false,visitAlerts:false};
 type Due={debtId:number;dueDate:string;balance:number};
 type Debt={id:number;customer_id:number;balance?:number};
 type Customer={id:number;name:string};
 export function validPreference(p:unknown):p is ReminderPreference{
  if(!p||typeof p!=='object')return false;const x=p as Partial<ReminderPreference>;
- return typeof x.enabled==='boolean'&&typeof x.named==='boolean'&&typeof x.hour==='number'&&Number.isInteger(x.hour)&&x.hour>=0&&x.hour<=23&&typeof x.minute==='number'&&Number.isInteger(x.minute)&&x.minute>=0&&x.minute<=59&&[x.scheduled,x.overdue,x.promises,x.repeatUnpaid,x.paymentAlerts].every(v=>v===undefined||typeof v==='boolean');
+ return typeof x.enabled==='boolean'&&typeof x.named==='boolean'&&typeof x.hour==='number'&&Number.isInteger(x.hour)&&x.hour>=0&&x.hour<=23&&typeof x.minute==='number'&&Number.isInteger(x.minute)&&x.minute>=0&&x.minute<=59&&[x.scheduled,x.overdue,x.promises,x.repeatUnpaid,x.paymentAlerts,x.visitAlerts].every(v=>v===undefined||typeof v==='boolean');
 }
 export function reminderPlan(customers:Customer[],debts:Debt[],dues:Due[],day:string,p:ReminderPreference,visits:Visit[]=[]){
  validDate(day);if(!validPreference(p))throw new Error('Invalid reminder settings.');

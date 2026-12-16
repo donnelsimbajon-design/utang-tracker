@@ -86,7 +86,7 @@ export const paymentHistoryPage=(debtId:number,cursor:HistoryCursor|null=null)=>
 });
 export const recordVisit=(customerId:number,visited:string,outcome:Outcome,followUp:string,note:string)=>serial(async d=>{
  const v=validateVisit(visited,outcome,followUp,note,today());
- await d.runAsync('INSERT INTO collection_visits(customer_id,visited_on,outcome,follow_up,note,created_at) VALUES(?,?,?,?,?,?)',customerId,v.visited_on,v.outcome,v.follow_up,v.note,new Date().toISOString());
+ const r=await d.runAsync('INSERT INTO collection_visits(customer_id,visited_on,outcome,follow_up,note,created_at) VALUES(?,?,?,?,?,?)',customerId,v.visited_on,v.outcome,v.follow_up,v.note,new Date().toISOString());return r.lastInsertRowId;
 });
 export const visitHistory=(customerId:number,cursor:{visited_on:string;id:number}|null=null)=>serial(async d=>{
  const rows=await d.getAllAsync<Visit>('SELECT * FROM collection_visits WHERE customer_id=? AND (? IS NULL OR visited_on<? OR (visited_on=? AND id<?)) ORDER BY visited_on DESC,id DESC LIMIT 26',customerId,cursor?.visited_on??null,cursor?.visited_on??null,cursor?.visited_on??null,cursor?.id??0);

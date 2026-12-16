@@ -2,6 +2,7 @@ import {Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import {defaultReminder,validPreference,reminderPlan,localReminderTime,type ReminderPreference} from '../domain/reminders';
+import {visitAlert} from '../domain/homeCollections';
 import {paymentAlert} from '../domain/alerts';
 import {today} from '../domain/ledger';
 import type {Snapshot} from './ledger';
@@ -61,4 +62,12 @@ export const notifyRecordedPayment=(data:Snapshot,id:number)=>serial(async()=>{
  await SecureStore.setItemAsync(key,String(id));
  const notice=paymentAlert(debt.customer_name,debt.balance,p.named);
  await Notifications.scheduleNotificationAsync({content:{...notice,sound:'default',data:{kind:'utang-payment',paymentId:id}},trigger:Platform.OS==='android'?{channelId:channel}:null});
+});
+
+export const notifyRecordedVisit=(data:Snapshot,id:number)=>serial(async()=>{
+ const p=await readReminderPreference();if(!p.enabled||p.visitAlerts!==true||!await permission(false))return;
+ const v=data.visits.find(v=>v.id===id),customer=v?data.customers.find(c=>c.id===v.customer_id):undefined;if(!v||!customer)return;
+ const key='utang.visit-alert.last.v1',previous=Number(await SecureStore.getItemAsync(key)??0);if(!Number.isSafeInteger(id)||id<=0||Number.isSafeInteger(previous)&&id<=previous)return;
+ await SecureStore.setItemAsync(key,String(id));const notice=visitAlert(customer.name,v,p.named);
+ await Notifications.scheduleNotificationAsync({content:{...notice,sound:'default',data:{kind:'utang-visit',visitId:id}},trigger:Platform.OS==='android'?{channelId:channel}:null});
 });
