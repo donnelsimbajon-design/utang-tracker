@@ -109,6 +109,7 @@ try:
         tap("Choose Butuan barangay")
         enter("Search barangays","Libertad")
         tap("Libertad")
+        expect("Barangay: Libertad")
     tap("Save customer")
     tap("OK",False)
     open_customer("QA Daily Customer")
@@ -259,6 +260,7 @@ try:
         if phase40:
             restart()
             tap("Utang",False)
+            tap("Utang status")
             tap("Paid")
             expect("QA Daily Item")
             restart()
