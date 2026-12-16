@@ -16,7 +16,7 @@ def visible(node):
     b=list(map(int,re.findall(r"\d+",node.get("bounds",""))))
     return len(b)==4 and b[2]>b[0] and b[3]>b[1]
 def locate(root,label,editable=False):
-    nodes=[n for n in root.iter("node") if visible(n) and label.casefold() in (n.get("text","").casefold(),n.get("content-desc","").casefold()) and (not editable or n.get("class")=="android.widget.EditText")]
+    nodes=[n for n in root.iter("node") if visible(n) and (label.casefold() in (n.get("text","").casefold(),n.get("content-desc","").casefold()) or (label=="Utang" and n.get("content-desc","").startswith("Utang · "))) and (not editable or n.get("class")=="android.widget.EditText")]
     if not nodes:return None
     return next((n for n in nodes if n.get("clickable")=="true"),nodes[0])
 def swipe(direction="down"):
@@ -57,7 +57,7 @@ def money_seen(amount):
         for v in (n.get("text",""),n.get("content-desc","")):
             if amount in v:return True
     return False
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 def has_text(value):
     return any(value in (n.get("text",""),n.get("content-desc","")) for n in dump().iter("node"))
 def restart():
@@ -96,7 +96,7 @@ try:
     adb("shell","svc","wifi","disable")
     adb("shell","svc","data","disable")
     restart()
-    today=date.fromisoformat(adb("shell","date","+%F").decode().strip())
+    today=(datetime.fromtimestamp(int(adb("shell","date","+%s").decode().strip()),timezone.utc)+timedelta(hours=8)).date()
     start=(today-timedelta(days=2)).isoformat()
     package_info=adb("shell","dumpsys","package",package).decode()
     version_match=re.search(r"\bversionCode=(\d+)\b",package_info)

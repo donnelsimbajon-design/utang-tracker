@@ -1,5 +1,6 @@
 """Native payment and deletion gate; run only on disposable QA emulator."""
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'recovery'))
 from android_ui import *
@@ -43,6 +44,21 @@ def add_debt(name,frequency):
 def utang_search(name):
     tap("Utang",False)
     enter("Search records",name,True)
+def badge():
+    nodes=[n for n in dump().iter("node") if n.get("content-desc","").startswith("Utang") and n.get("clickable")=="true" and re.fullmatch(r"Utang(?: · \d+ unread)?",n.get("content-desc",""))]
+    assert len(nodes)==1,"Utang tab accessible badge not found"
+    m=re.search(r"(\d+) unread",nodes[0].get("content-desc",""))
+    return int(m.group(1)) if m else 0
+def set_clock(value):
+    adb("root")
+    adb("wait-for-device")
+    assert adb("shell","id","-u").strip()==b"0","Disposable emulator root required"
+    adb("shell","settings","put","global","auto_time","0")
+    adb("shell","date","-u",value.strftime("%m%d%H%M%Y.%S"))
+    actual=int(adb("shell","date","+%s").decode().strip())
+    assert abs(actual-int(value.timestamp()))<10,"Emulator clock not changed"
+    adb("unroot")
+    adb("wait-for-device")
 def assert_row_balance(name,amount):
     search(name)
     assert amount in row(name).get("content-desc",""),"Wrong balance"
@@ -52,6 +68,14 @@ try:
     adb("shell","svc","data","disable")
     add_customer("Gate Daily")
     add_debt("Gate Daily","Daily")
+    add_customer("Gate Weekly")
+    add_debt("Gate Weekly","Weekly")
+    assert badge()>0,"New due debt did not raise badge"
+    shot("unread-before-open")
+    utang_search("Gate Daily")
+    assert badge()==0,"Opening Utang did not clear badge"
+    restart()
+    assert badge()==0,"Read badge did not persist across restart"
     utang_search("Gate Daily")
     n=find("Paid ₱150.00")
     x1,y1,x2,y2=map(int,re.findall(r"\d+",n.attrib["bounds"]))
@@ -113,6 +137,58 @@ try:
     row("Gate Delete A")
     row("Gate Delete B")
     shot("bulk-delete-restore")
+    search("Gate Delete A")
+    tap("Delete customer")
+    tap("Delete",False)
+    tap("OK",False)
+    find("No customers found")
+    tap("Show deleted customers")
+    row("Gate Delete A")
+    shot("single-delete")
+    restart()
+    utang_search("Gate Weekly")
+    tap("Paid ₱150.00")
+    exists("Digital resibo")
+    tap("Done — back to ledger")
+    restart()
+    utang_search("Gate Weekly")
+    find("No records found")
+    search("Gate Daily")
+    touch(row("Gate Daily"))
+    tap("Edit today’s hulog")
+    enter("Amount received (PHP)","150",True)
+    tap("Review edit")
+    tap("Save payment",False)
+    exists("Digital resibo")
+    tap("Done — back to ledger")
+    restart()
+    utang_search("Gate Daily")
+    find("No records found")
+    day=(datetime.fromtimestamp(int(adb("shell","date","+%s").decode().strip()),timezone.utc)+timedelta(hours=8)).date()
+    midnight=datetime(day.year,day.month,day.day,16,tzinfo=timezone.utc)
+    try:
+        set_clock(midnight-timedelta(seconds=20))
+        restart()
+        utang_search("Gate Daily")
+        find("No records found")
+        set_clock(midnight+timedelta(seconds=5))
+        restart()
+        assert badge()>0,"Next Philippine day did not produce unread due badge"
+        utang_search("Gate Daily")
+        find("Gate Daily")
+        find("Paid ₱150.00")
+        assert badge()==0
+        utang_search("Gate Weekly")
+        find("No records found")
+        set_clock(midnight+timedelta(days=6,seconds=5))
+        restart()
+        utang_search("Gate Weekly")
+        find("Gate Weekly")
+        find("Paid ₱150.00")
+        shot("weekly-exact-due")
+    finally:
+        set_clock(datetime.now(timezone.utc))
+        adb("shell","settings","put","global","auto_time","1")
     print("PASS: native exact installment, rapid tap, partial edit, paid list removal, outstanding deletion guard, cancel, select all, deselect, bulk archive and restore.")
 finally:
     shot("daily-gate-last")
