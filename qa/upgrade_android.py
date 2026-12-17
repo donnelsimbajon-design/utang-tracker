@@ -14,15 +14,22 @@ def visible(n):
     return len(b)==4 and b[2]>b[0] and b[3]>b[1]
 def labels(root):
     return [v for n in root.iter("node") if visible(n) for v in (n.get("text",""),n.get("content-desc",""))]
-def find(predicate):
-    for _ in range(8):
-        root=dump()
-        for n in root.iter("node"):
-            if visible(n) and predicate(n):return n
-        time.sleep(1)
+def swipe(direction):
+    size=adb("shell","wm","size").decode()
+    w,h=map(int,re.findall(r"(\d+)x(\d+)",size)[-1])
+    a,b=(.75,.30) if direction=="down" else (.30,.75)
+    adb("shell","input","swipe",w//2,int(h*a),w//2,int(h*b),450)
+    time.sleep(.4)
+def find(predicate,scroll=False):
+    for direction,count in ([("up",5),("down",16)] if scroll else [("down",8)]):
+        for _ in range(count):
+            for n in dump().iter("node"):
+                if visible(n) and predicate(n):return n
+            if scroll:swipe(direction)
+            else:time.sleep(1)
     raise AssertionError("Expected visible control not found")
-def tap(predicate):
-    n=find(predicate)
+def tap(predicate,scroll=False):
+    n=find(predicate,scroll)
     x1,y1,x2,y2=map(int,re.findall(r"\d+",n.attrib["bounds"]))
     adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
     time.sleep(1)
@@ -46,6 +53,12 @@ try:
     tap(exact("Get started"))
     find(exact("Business overview"))
     subprocess.run([sys.executable,sys.argv[1]],check=True)
+    # Capture the original actual receipt, not a date-sensitive dashboard sum.
+    original=labels(ET.parse(Path(os.environ["RUNNER_TEMP"])/"ledger-smoke"/"partial-payment-receipt.xml").getroot())
+    receipt_ref=next(x for x in original if x.startswith("Reference "))
+    paid_label=next(x for x in original if re.fullmatch(r"\d{4}-\d{2}-\d{2} · QA Sample Customer",x))
+    paid_day=paid_label[:10]
+    assert "₱150.00" in original and "₱850.00" in original
     adb("shell","svc","wifi","disable")
     adb("shell","svc","data","disable")
     adb("shell","am","force-stop",PKG)
@@ -62,7 +75,10 @@ try:
     home=labels(dump())
     assert not any("Welcome to Utang Tracker" in x for x in home),"Welcome state lost"
     assert "Total outstanding ₱850.00" in home,"Encrypted ledger did not reopen with the original balance"
-    assert "₱150.00" in home,"Recorded collection missing after upgrade"
+    # At Philippine midnight, Collected today legitimately resets to zero.
+    # The original receipt below must still exist with its exact amount, date and reference.
+    home_day=next(x for x in home if re.fullmatch(r"\d{4}-\d{2}-\d{2}",x))
+    assert ("₱150.00" if home_day==paid_day else "₱0.00") in home,"Unexpected date-specific collection total"
     shot("after-upgrade")
     # Dashboard contains a separate, non-clickable "Customers" metric.
     # Use the bottom-navigation accessibility node, not the metric text.
@@ -71,11 +87,20 @@ try:
     adb("shell","input","text","QA%sSample")
     adb("shell","input","keyevent",4)
     time.sleep(1)
-    tap(lambda n:n.get("content-desc","").startswith("QA Sample Customer,"))
-    find(exact("Edit today’s hulog" if os.environ.get("UTANG_CANDIDATE_CODE")=="37" else "Record hulog"))
+    tap(lambda n:n.get("content-desc","").startswith("QA Sample Customer,") and n.get("clickable")=="true" and "850.00" in n.get("content-desc",""),scroll=True)
+    find(exact("Edit today’s hulog" if os.environ.get("UTANG_CANDIDATE_CODE")=="37" and home_day==paid_day else "Record hulog"))
+    find(exact("Remaining balance"),scroll=True)
     assert any("850.00" in x for x in labels(dump())),"Customer balance lost"
     shot("after-upgrade-profile")
-    print("PASS: in-place upgrade; original fictional customer, PHP850 balance and welcome state preserved.")
+    tap(exact("Payment history · 1"),scroll=True)
+    tap(exact("Receipt"),scroll=True)
+    find(exact("Digital resibo"))
+    find(exact(receipt_ref))
+    find(exact(paid_label))
+    find(exact("₱150.00"))
+    find(exact("₱850.00"))
+    shot("after-upgrade-original-receipt")
+    print("PASS: in-place upgrade; original customer, PHP850 balance, PHP150 receipt with original reference and date, and welcome state preserved.")
 finally:
     try:
         shot("last-screen")

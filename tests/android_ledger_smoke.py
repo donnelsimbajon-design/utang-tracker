@@ -107,10 +107,18 @@ try:
     shot("offline-reopened")
     tap("Customers",False)
     enter("Search customers","QA Sample")
-    assert any("QA Sample Customer" in n.get("text","") or "QA Sample Customer" in n.get("content-desc","") for n in dump().iter("node"))
+    # The extra customer tools may push the matching row below the viewport.
+    # Search the visible list instead of accepting an off-screen XML node.
+    node=None
+    for direction,count in [("up",5),("down",12)]:
+        for _ in range(count):
+            node=next((n for n in dump().iter("node") if visible(n) and n.get("clickable")=="true" and n.get("content-desc","").startswith("QA Sample Customer,")),None)
+            if node is not None:break
+            swipe(direction)
+        if node is not None:break
+    assert node is not None,"Customer row not reachable after searching"
+    assert "850.00" in node.get("content-desc",""),"Customer row balance differs"
     shot("customer-search")
-    # Open the actual customer row rather than matching adjacent text.
-    node=next(n for n in dump().iter("node") if n.get("content-desc","").startswith("QA Sample Customer,"))
     x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
     adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
     time.sleep(1)

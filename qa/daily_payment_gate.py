@@ -99,7 +99,7 @@ try:
     tap("Done — back to ledger")
     restart()
     utang_search("Gate Daily")
-    find("Gate Daily")
+    find("View ledger: Gate Daily")
     find("Edit today’s hulog")
     shot("partial-edit-reappears")
     search("Gate Daily")
@@ -175,7 +175,7 @@ try:
         restart()
         assert badge()>0,"Next Philippine day did not produce unread due badge"
         utang_search("Gate Daily")
-        find("Gate Daily")
+        find("View ledger: Gate Daily")
         find("Paid ₱150.00")
         assert badge()==0
         utang_search("Gate Weekly")
@@ -183,7 +183,7 @@ try:
         set_clock(midnight+timedelta(days=6,seconds=5))
         restart()
         utang_search("Gate Weekly")
-        find("Gate Weekly")
+        find("View ledger: Gate Weekly")
         find("Paid ₱150.00")
         shot("weekly-exact-due")
     finally:

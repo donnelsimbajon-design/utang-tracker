@@ -150,6 +150,7 @@ jobs:
           timeout 300 adb wait-for-device
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
           adb shell input keyevent 82
+          python3 qa/stable_emulator_day.py
           adb install qa-output/utang-tracker-QA.apk
           adb shell pm path com.donnelsimbajon.utangtracker.qa
           adb logcat -c
@@ -281,6 +282,7 @@ jobs:
           timeout 300 adb wait-for-device
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
           adb shell input keyevent 82
+          python3 qa/stable_emulator_day.py
           git show 195d4fbcf5b445dd2749b21d9ce14b2f3780af0d:tests/android_ledger_smoke.py > "$RUNNER_TEMP/baseline-smoke.py"
           python3 qa/upgrade_android.py "$RUNNER_TEMP/baseline-smoke.py"
       - name: Retain redacted fictional-data evidence

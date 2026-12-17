@@ -192,8 +192,8 @@ def receiver():
     if m and int(m.group(1))>=36:
         tap("Customers",False)
         enter("Search customers","QA Daily Customer",True)
-        customer=next((n for n in dump().iter("node") if visible(n) and n.get("content-desc","").startswith("QA Daily Customer,")),None)
-        assert customer is not None and "850.00" in customer.get("content-desc",""),"Restored customer balance not found"
+        customer=wait_text("QA Daily Customer,",scroll=True)
+        assert "850.00" in customer.get("content-desc",""),"Restored customer balance not found"
         touch_node(customer)
         find("Purok 1 · Sample Street")
         find("Remaining balance")
