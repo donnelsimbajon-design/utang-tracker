@@ -2,19 +2,19 @@ import * as SQLite from 'expo-sqlite';
 import {openEncryptedLedger,legacyLedgerRetained} from './encryptedDatabase';
 import {loanTotal,loanDescription,loanSchedule} from '../domain/loanTerms';
 import {allocate, assertMoney, itemTotal, schedule, customSchedule, today, validDate, validateOrigination, type Frequency, type Item, type Installment} from '../domain/ledger';
-import {schema,migration3,migration4,migration5,migration6,migration7,migration8,migration9,migration10} from './schema';
+import {schema,migration3,migration4,migration5,migration6,migration7,migration8,migration9,migration10,migration11} from './schema';
 import {validateVisit,type Visit,type Outcome} from '../domain/visits';
 import {productFields,parseCustomerBatch,type Product} from '../domain/catalog';
 import {overviewSql,paymentPageSql} from './queries';
 import {backupColumns,tableNames,validateBackup,type Backup,type Row,type Table} from '../domain/backup';
 import {backupCanonical} from '../domain/backupStatus';
 import {boundedText,debtDescription,textLimits,assertBackupCapacity} from '../domain/backupLimits';
-export type Customer = {id:number;name:string;contact:string;collection_group:string;purok?:string;street?:string};
+export type Customer = {id:number;name:string;contact:string;collection_group:string;purok?:string;street?:string;archived?:number};
 export type Debt = {id:number;customer_id:number;customer_name:string;kind:'cash'|'item';description:string;total:number;created_on:string;frequency:Frequency|'unknown';paid:number;regular_paid:number;balance:number};
 export type Payment = {id:number;debt_id:number;amount:number;paid_on:string;kind:'down'|'regular';note:string;reversed_on:string|null;reversal_reason:string|null};
 type Due = {debt_id:number;due_date:string;amount:number};
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
-async function initializeSchema(d:SQLite.SQLiteDatabase){await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version');if ((version?.user_version??0)>10)throw new Error('Database belongs to a newer app version.');const v=version?.user_version??0;if(v<10)await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);if(v<6)await d.execAsync(migration6);if(v<7)await d.execAsync(migration7);if(v<8)await d.execAsync(migration8);if(v<9)await d.execAsync(migration9);await d.execAsync(migration10);});}
+async function initializeSchema(d:SQLite.SQLiteDatabase){await d.execAsync('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;'); const version=await d.getFirstAsync<{user_version:number}>('PRAGMA user_version');if ((version?.user_version??0)>11)throw new Error('Database belongs to a newer app version.');const v=version?.user_version??0;if(v<11)await d.withTransactionAsync(async()=>{if(v===0)await d.execAsync(schema);else if(v===1)await d.execAsync("ALTER TABLE debts ADD COLUMN frequency TEXT NOT NULL DEFAULT 'unknown'; PRAGMA user_version=2;");if(v<3)await d.execAsync(migration3);if(v<4)await d.execAsync(migration4);if(v<5)await d.execAsync(migration5);if(v<6)await d.execAsync(migration6);if(v<7)await d.execAsync(migration7);if(v<8)await d.execAsync(migration8);if(v<9)await d.execAsync(migration9);if(v<10)await d.execAsync(migration10);await d.execAsync(migration11);});}
 function db(){return opening??=openEncryptedLedger(initializeSchema,copyLegacy).catch(e=>{opening=undefined;throw e;});}
 // All access to the shared connection is serialized, including reads.
 let tail:Promise<unknown>=Promise.resolve();
@@ -22,6 +22,20 @@ function serial<T>(work:(d:SQLite.SQLiteDatabase)=>Promise<T>):Promise<T>{const 
 function customerFields(name:string,contact:string,group:string){const n=name.trim(),c=contact.trim(),g=group.trim().replace(/\s+/g,' ');if(!n||n.length>120||c.length>120||g.length>80)throw new Error('Enter a customer name (up to 120 characters) and a group (up to 80).');return [n,c,g] as const;}
 export const addCustomer=(name:string,contact:string,group='',purok='',street='')=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);await d.runAsync('INSERT INTO customers(name,contact,collection_group,purok,street,created_at) VALUES(?,?,?,?,?,?)',n,c,g,boundedText(purok,'Purok / Sitio',120),boundedText(street,'Street / House number',200),new Date().toISOString());});
 export const updateCustomer=(id:number,name:string,contact:string,group:string,purok='',street='')=>serial(async d=>{const [n,c,g]=customerFields(name,contact,group);const result=await d.runAsync('UPDATE customers SET name=?,contact=?,collection_group=?,purok=?,street=? WHERE id=?',n,c,g,boundedText(purok,'Purok / Sitio',120),boundedText(street,'Street / House number',200),id);if(result.changes!==1)throw new Error('Customer not found.');});
+// Removal is reversible and must never hide an outstanding balance or destroy history.
+export const archiveCustomers=(ids:readonly number[],archive=true)=>serial(async d=>{
+ const unique=[...new Set(ids)];
+ if(!unique.length||unique.some(id=>!Number.isSafeInteger(id)||id<=0))throw new Error('Select valid customers.');
+ await d.withTransactionAsync(async()=>{
+  for(const id of unique){
+   const customer=await d.getFirstAsync<Customer>('SELECT * FROM customers WHERE id=?',id);
+   if(!customer)throw new Error('Customer list changed. Review the selection.');
+   const balance=await d.getFirstAsync<{n:number}>('SELECT COALESCE(SUM(balance),0) AS n FROM debt_balances WHERE customer_id=?',id);
+   if(archive&&(balance?.n??0)>0)throw new Error(customer.name+' still has an outstanding balance. No customers were removed.');
+   await d.runAsync('UPDATE customers SET archived=? WHERE id=?',archive?1:0,id);
+  }
+ });
+});
 export const saveProduct=(id:number|undefined,name:string,price:number)=>serial(async d=>{
  const p=productFields(name,price);
  if(id===undefined)await d.runAsync('INSERT INTO products(name,unit_price,created_at) VALUES(?,?,?)',p.name,p.unit_price,new Date().toISOString());
@@ -43,6 +57,7 @@ export const addDebt=(v:NewDebt)=>serial(async d=>{
   const date=validateOrigination(v.createdOn??today(),today());
   const {rows:plan,storageFrequency}=loanSchedule(total,v.down,v.installment,v.first,v.frequency,date,v.custom,v.weekdaysOnly);
   await d.withTransactionAsync(async()=>{
+    const owner=await d.getFirstAsync<Customer>('SELECT * FROM customers WHERE id=?',v.customerId);if(!owner||owner.archived)throw new Error('Restore the removed customer before adding an utang.');
     const r=await d.runAsync('INSERT INTO debts(customer_id,kind,description,total,created_on,frequency,schedule_mode) VALUES(?,?,?,?,?,?,?)',v.customerId,v.kind,description,total,date,storageFrequency==='custom'?'once':storageFrequency,storageFrequency==='custom'?'custom':'standard');
     const id=r.lastInsertRowId;
     if(v.kind==='item')for(const i of v.items)await d.runAsync('INSERT INTO debt_items(debt_id,name,quantity,unit_price) VALUES(?,?,?,?)',id,i.name.trim(),i.quantity,i.price);
@@ -50,7 +65,7 @@ export const addDebt=(v:NewDebt)=>serial(async d=>{
     if(v.down)await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,created_at) VALUES(?,?,?,?,?)',id,v.down,date,'down',new Date().toISOString());
   });
 });
-export const recordPayment=(id:number,amount:number,date:string,note:string,token:string)=>serial(async d=>{
+export const recordPayment=(id:number,amount:number,date:string,note:string,token:string,replacePaymentId?:number)=>serial(async d=>{
   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(token))throw new Error('Invalid payment confirmation. Review again.');
   const cleanNote=boundedText(note,'Payment note',textLimits.storedNote);
   assertMoney(amount);validDate(date);if(!amount)throw new Error('Enter a positive payment.');
@@ -61,8 +76,22 @@ export const recordPayment=(id:number,amount:number,date:string,note:string,toke
     if(await d.getFirstAsync('SELECT payment_id FROM payment_intents WHERE acknowledged=0'))throw new Error('A payment was already saved. Review its receipt before recording another hulog.');
     if(date>today())throw new Error('Payment date cannot be in the future.');
     const debt=await d.getFirstAsync<Debt>('SELECT * FROM debt_balances WHERE id=?',id);
-    if(!debt||amount>debt.balance||date<debt.created_on)throw new Error('Invalid payment date or amount exceeds remaining balance.');
+    if(!debt||date<debt.created_on)throw new Error('Invalid payment date or debt.');
+    // Enforce one active regular collection per customer per Philippine calendar date.
+    // Historic duplicate rows are never consolidated or deleted automatically.
+    const daily=await d.getAllAsync<{id:number;debt_id:number;amount:number;note:string}>(
+      "SELECT p.id,p.debt_id,p.amount,p.note FROM active_payments p JOIN debts b ON b.id=p.debt_id WHERE b.customer_id=? AND p.paid_on=? AND p.kind='regular' ORDER BY p.id",debt.customer_id,date);
+    if(daily.length>1)throw new Error('Multiple historical hulog entries exist for this date. Review the original receipts and correct them individually before editing.');
+    const existing=daily[0];
+    if(existing&&(existing.id!==replacePaymentId||existing.debt_id!==id))throw new Error('A hulog is already recorded for this customer on this date. Open that payment to edit it instead.');
+    if(replacePaymentId!==undefined&&!existing)throw new Error('The payment changed. Reopen the customer before editing.');
+    if(amount>debt.balance+(existing?.amount??0))throw new Error('Amount exceeds remaining balance.');
+    if(existing){
+      // Preserve the original immutable receipt; reversal and replacement are atomic.
+      await d.runAsync('INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(?,?,?,?)',existing.id,'Edited daily hulog',today(),new Date().toISOString());
+    }
     const result=await d.runAsync('INSERT INTO payments(debt_id,amount,paid_on,kind,note,created_at) VALUES(?,?,?,?,?,?)',id,amount,date,'regular',cleanNote,new Date().toISOString());paymentId=result.lastInsertRowId;
+    if(existing)await d.runAsync('UPDATE customers SET archived=0 WHERE id=?',debt.customer_id);
     await d.runAsync('INSERT INTO payment_intents(token,payment_id) VALUES(?,?)',token,paymentId);
   });
   return paymentId;
@@ -75,6 +104,7 @@ export const reversePayment=(paymentId:number,reason:string)=>serial(async d=>{
    if(!p||p.kind!=='regular')throw new Error('This payment cannot be corrected or is already reversed.');
    const date=today();if(date<p.paid_on)throw new Error('Check the device date before correcting this payment.');
    await d.runAsync('INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(?,?,?,?)',paymentId,clean,date,new Date().toISOString());
+   await d.runAsync('UPDATE customers SET archived=0 WHERE id=(SELECT b.customer_id FROM debts b JOIN payments p ON p.debt_id=b.id WHERE p.id=?)',paymentId);
  });
 });
 export type Overview={outstanding:number;due_now:number;due_debts:number;due_customers:number;collected_today:number};
@@ -121,8 +151,8 @@ export type Snapshot=Awaited<ReturnType<typeof snapshot>>;
 // Export logical rows, not a live WAL-mode database file.
 async function readLogical(d:SQLite.SQLiteDatabase){
  const tables={} as Backup['tables'];
- for(const t of tableNames)tables[t]=await d.getAllAsync<Row>('SELECT '+backupColumns(t,5).join(',')+' FROM '+t+' ORDER BY id');
- return validateBackup({format:'utang-ledger',version:5,tables});
+ for(const t of tableNames)tables[t]=await d.getAllAsync<Row>('SELECT '+backupColumns(t,6).join(',')+' FROM '+t+' ORDER BY id');
+ return validateBackup({format:'utang-ledger',version:6,tables});
 }
 export const exportLedger=()=>serial(async d=>{
  let backup:Backup|undefined;

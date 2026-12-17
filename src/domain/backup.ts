@@ -16,9 +16,9 @@ export const backupTables={
 } as const;
 export type Table=keyof typeof backupTables;
 export type Row=Record<string,string|number>;
-export type Backup={format:'utang-ledger',version:4|5,tables:Record<Table,Row[]>};
+export type Backup={format:'utang-ledger',version:4|5|6,tables:Record<Table,Row[]>};
 export const tableNames=Object.keys(backupTables) as Table[];
-export function backupColumns(t:Table,version:number):readonly string[]{return t==='customers'&&version===5?[...backupTables.customers,'purok','street']:backupTables[t];}
+export function backupColumns(t:Table,version:number):readonly string[]{return t==='customers'&&version===6?[...backupTables.customers,'purok','street','archived']:t==='customers'&&version===5?[...backupTables.customers,'purok','street']:backupTables[t];}
 
 const numberFields=new Set(['id','customer_id','debt_id','payment_id','quantity','unit_price','total','amount']);
 const moneyFields=new Set(['unit_price','total','amount']);
@@ -28,16 +28,16 @@ const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=='object'||Array
 const n=(r:Row,k:string)=>Number(r[k]);
 const str=(r:Row,k:string)=>String(r[k]);
 export function validateBackup(input:unknown):Backup{
- const root=obj(input);if(root.format!=='utang-ledger'||(root.version!==1&&root.version!==2&&root.version!==3&&root.version!==4&&root.version!==5))throw new Error('Unsupported backup format.');
+ const root=obj(input);if(root.format!=='utang-ledger'||(root.version!==1&&root.version!==2&&root.version!==3&&root.version!==4&&root.version!==5&&root.version!==6))throw new Error('Unsupported backup format.');
  const source=obj(root.tables);const tables={} as Record<Table,Row[]>;
  let count=0;
  for(const t of tableNames){
-  const entries=((t==='collection_visits'&&(root.version===1||root.version===2))||(t==='products'&&root.version!==4&&root.version!==5))&&source[t]===undefined?[]:source[t];if(!Array.isArray(entries))return fail();count+=entries.length;if(count>MAX_BACKUP_ROWS)throw new Error('Ledger exceeds the supported backup row limit. Preserve existing records; do not delete data.');
+  const entries=((t==='collection_visits'&&(root.version===1||root.version===2))||(t==='products'&&root.version!==4&&root.version!==5&&root.version!==6))&&source[t]===undefined?[]:source[t];if(!Array.isArray(entries))return fail();count+=entries.length;if(count>MAX_BACKUP_ROWS)throw new Error('Ledger exceeds the supported backup row limit. Preserve existing records; do not delete data.');
   const ids=new Set<number>();
   tables[t]=entries.map(raw=>{
    const r=obj(raw);const row:Row={};
    for(const k of backupColumns(t,Number(root.version))){
-    const v=k==='schedule_mode'&&root.version===1&&r[k]===undefined?(r.frequency==='unknown'?'legacy':'standard'):r[k];if(numberFields.has(k)){
+    const v=k==='schedule_mode'&&root.version===1&&r[k]===undefined?(r.frequency==='unknown'?'legacy':'standard'):r[k];if(k==='archived'){if(v!==0&&v!==1)return fail();row[k]=v;}else if(numberFields.has(k)){
      if(typeof v!=='number'||!Number.isSafeInteger(v)||v<=0)return fail();
      if(moneyFields.has(k))assertMoney(v);
      row[k]=v;
@@ -74,7 +74,12 @@ export function validateBackup(input:unknown):Backup{
  for(const r of tables.collection_visits){if(!customers.has(n(r,'customer_id'))||!outcomes.includes(str(r,'outcome') as Outcome))return fail();validateVisit(str(r,'visited_on'),str(r,'outcome') as Outcome,str(r,'follow_up'),str(r,'note'),str(r,'visited_on'));}
  for(const [id,r] of debts){const total=n(r,'total');if((str(r,'kind')==='item'&&(itemSums.get(id)??0)!==total)||(scheduled.get(id)??0)+(down.get(id)??0)!==total||(paid.get(id)??0)>total)return fail();}
  // Keep identical v4 fingerprints for ledgers with no new address fields. v5 is mandatory when addresses exist.
- const hasAddress=root.version===5&&tables.customers.some(c=>c.purok||c.street);
+ const archivedIds=new Set(tables.customers.filter(c=>c.archived===1).map(c=>n(c,'id')));
+ for(const [id,r] of debts)if(archivedIds.has(n(r,'customer_id'))&&(paid.get(id)??0)<n(r,'total'))return fail();
+ const hasArchive=root.version===6&&archivedIds.size>0;
+ if(hasArchive)return {format:'utang-ledger',version:6,tables};
+ if(root.version===6)tables.customers=tables.customers.map(({archived,...row})=>row);
+ const hasAddress=(root.version===5||root.version===6)&&tables.customers.some(c=>c.purok||c.street);
  if(!hasAddress)tables.customers=tables.customers.map(({purok,street,...row})=>row);
  return {format:'utang-ledger',version:hasAddress?5:4,tables};
 }

@@ -91,3 +91,9 @@ ALTER TABLE customers ADD COLUMN purok TEXT NOT NULL DEFAULT '';
 ALTER TABLE customers ADD COLUMN street TEXT NOT NULL DEFAULT '';
 PRAGMA user_version=10;
 `;
+
+// Reversible customer removal. Existing ledger rows and immutable receipts are retained.
+export const migration11 = `
+ALTER TABLE customers ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1));
+PRAGMA user_version=11;
+`;

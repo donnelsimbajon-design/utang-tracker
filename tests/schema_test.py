@@ -137,6 +137,39 @@ class SchemaTest(unittest.TestCase):
             self.assertEqual(old.execute('SELECT name,contact,collection_group,purok,street FROM customers').fetchone(),('QA','09171234567','Libertad','',''))
             self.assertEqual(old.execute('SELECT balance FROM debt_balances').fetchone()[0],91000)
         finally:old.close()
+    def test_migration11_preserves_existing_accounts_and_history(self):
+        self.pay(15000)
+        before=self.db.execute('SELECT * FROM payments').fetchall()
+        old_customer=self.db.execute('SELECT * FROM customers').fetchone()
+        self.db.executescript((pathlib.Path(__file__).parent.parent/'src/data/schema.ts').read_text().split('`')[19])
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0],11)
+        self.assertEqual(self.db.execute('SELECT * FROM customers').fetchone(),old_customer+(0,))
+        self.assertEqual(self.db.execute('SELECT * FROM payments').fetchall(),before)
+        self.assertEqual(self.db.execute('SELECT balance FROM debt_balances').fetchone()[0],85000)
+        self.assertEqual(self.db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
+        self.assertEqual(self.db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        self.pay(85000)
+        self.db.execute('UPDATE customers SET archived=1 WHERE id=1')
+        self.assertEqual(self.db.execute('SELECT balance FROM debt_balances').fetchone()[0],0)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM payments').fetchone()[0],2)
+        self.db.execute('UPDATE customers SET archived=0 WHERE id=1')
+        self.assertEqual(self.db.execute('SELECT archived FROM customers').fetchone()[0],0)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute('UPDATE customers SET archived=2 WHERE id=1')
+    def test_atomic_edit_preserves_old_receipt(self):
+        self.pay(15000)
+        self.db.commit()
+        with self.db:
+            self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(1,'Edited daily hulog','2026-12-08','2026-12-08')")
+            self.pay(20000)
+        self.assertEqual(self.db.execute('SELECT amount FROM active_payments').fetchall(),[(20000,)])
+        self.assertEqual(self.db.execute('SELECT amount FROM payments ORDER BY id').fetchall(),[(15000,),(20000,)])
+        self.assertEqual(self.db.execute('SELECT balance FROM debt_balances').fetchone()[0],80000)
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.db:
+                self.db.execute("INSERT INTO payment_reversals(payment_id,reason,reversed_on,created_at) VALUES(2,'Invalid edit','2026-12-08','2026-12-08')")
+                self.pay(100001)
+        self.assertEqual(self.db.execute('SELECT amount FROM active_payments').fetchall(),[(20000,)])
     def tearDown(self): self.db.close()
 
 if __name__=='__main__': unittest.main(verbosity=2)
